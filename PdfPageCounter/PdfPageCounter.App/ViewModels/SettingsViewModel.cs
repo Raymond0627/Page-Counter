@@ -18,6 +18,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         ShowDuplicateCount = saved.ShowDuplicateCount;
         ShowUniquePageCount = saved.ShowUniquePageCount;
         ShowDuplicatePages = saved.ShowDuplicatePages;
+        ShowExcelCount = saved.ShowExcelCount;
         MatchFileName = saved.MatchFileName;
         MatchPageCount = saved.MatchPageCount;
         MatchFileSize = saved.MatchFileSize;
@@ -32,6 +33,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _showDuplicatePages = true;
+
+    [ObservableProperty]
+    private bool _showExcelCount = true;
 
     [ObservableProperty]
     private bool _matchFileName = true;
@@ -51,6 +55,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnShowDuplicatePagesChanged(bool value) => Save();
 
+    partial void OnShowExcelCountChanged(bool value) => Save();
+
     partial void OnMatchFileNameChanged(bool value) => Save();
 
     partial void OnMatchPageCountChanged(bool value) => Save();
@@ -65,6 +71,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.ShowDuplicateCount = ShowDuplicateCount;
         settings.ShowUniquePageCount = ShowUniquePageCount;
         settings.ShowDuplicatePages = ShowDuplicatePages;
+        settings.ShowExcelCount = ShowExcelCount;
         settings.MatchFileName = MatchFileName;
         settings.MatchPageCount = MatchPageCount;
         settings.MatchFileSize = MatchFileSize;

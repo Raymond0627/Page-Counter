@@ -27,6 +27,12 @@ public sealed class FolderNode
     /// <summary>OwnPageCount plus the rolled-up TotalPageCount of every descendant folder.</summary>
     public long TotalPageCount { get; set; }
 
+    /// <summary>Number of Excel files (.xlsx/.xls/.xlsm) directly in this folder.</summary>
+    public long OwnExcelFileCount { get; set; }
+
+    /// <summary>OwnExcelFileCount plus the rolled-up TotalExcelFileCount of every descendant folder.</summary>
+    public long TotalExcelFileCount { get; set; }
+
     /// <summary>Number of duplicate files in this folder's subtree (direct + descendants).</summary>
     public long DuplicateFileCount { get; set; }
 
@@ -87,9 +93,11 @@ public sealed class FolderNode
     {
         OwnFileCount = Files.Count;
         TotalFileCount = OwnFileCount;
+        TotalExcelFileCount = OwnExcelFileCount;
         foreach (var child in Children)
         {
             TotalFileCount += child.TotalFileCount;
+            TotalExcelFileCount += child.TotalExcelFileCount;
         }
     }
 

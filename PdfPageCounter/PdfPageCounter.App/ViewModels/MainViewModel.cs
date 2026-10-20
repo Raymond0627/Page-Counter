@@ -27,6 +27,7 @@ public sealed partial class MainViewModel : ObservableObject
     // UI-thread snapshot counters produced by the periodic timer.
     private long _displayTotalFiles;
     private long _displayTotalPages;
+    private long _displayExcelCount;
     private long _displayErrorCount;
     private long _displaySkippedFolders;
 
@@ -87,6 +88,7 @@ public sealed partial class MainViewModel : ObservableObject
         _scanner.Progress += OnScanProgress;
         _scanner.FileProcessed += OnFileProcessed;
         _scanner.FolderSkipped += OnFolderSkipped;
+        _scanner.ExcelFound += OnExcelFound;
     }
 
     partial void OnSelectedFolderChanged(FolderNodeViewModel? value)
@@ -119,12 +121,14 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Summary.TotalFiles = 0;
             Summary.TotalPages = 0;
+            Summary.TotalExcelFiles = 0;
             Summary.ScopeText = string.Empty;
             return;
         }
 
         Summary.TotalFiles = target.TotalFileCount;
         Summary.TotalPages = target.TotalPageCount;
+        Summary.TotalExcelFiles = target.TotalExcelFileCount;
         Summary.ScopeText = ReferenceEquals(target, _rootModel)
             ? $"Whole scan — {target.FullPath}"
             : target.FullPath;
@@ -482,6 +486,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         _displayTotalFiles = 0;
         _displayTotalPages = 0;
+        _displayExcelCount = 0;
         _displayErrorCount = 0;
         _displaySkippedFolders = 0;
 
@@ -526,6 +531,11 @@ public sealed partial class MainViewModel : ObservableObject
         _ = reason;
     }
 
+    private void OnExcelFound()
+    {
+        Interlocked.Increment(ref _displayExcelCount);
+    }
+
     // ---------------- Timers (UI thread) ----------------
 
     private void StartTimers()
@@ -555,6 +565,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Summary.TotalFiles = _displayTotalFiles;
             Summary.TotalPages = _displayTotalPages;
+            Summary.TotalExcelFiles = _displayExcelCount;
             Summary.ProgressText = $"{_displayTotalFiles:N0} files processed";
 
             // Advance the pulsing ellipsis roughly every half second (5 x 100 ms).

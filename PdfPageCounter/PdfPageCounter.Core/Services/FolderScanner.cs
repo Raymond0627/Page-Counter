@@ -17,8 +17,10 @@ public sealed class FolderScanner
 
     private readonly PdfPageCounterService _pageCounter;
     private readonly DuplicateDetector _duplicateDetector;
+    private readonly ArchivePdfReader _archiveReader;
     private readonly int _channelCapacity;
     private readonly IDirectoryLister _lister;
+    private long _excelCount;
 
     // Emitted as files are processed, so the UI can update incrementally.
     public event Action<PdfFileRecord>? FileProcessed;
@@ -29,18 +31,26 @@ public sealed class FolderScanner
     // Periodic progress: (processed, discovered) file counts.
     public event Action<long, long>? Progress;
 
+    // Emitted once per Excel file discovered, so the UI can count live.
+    public event Action? ExcelFound;
+
     public int LocalParallelism { get; set; } = Environment.ProcessorCount * 2;
 
     public int NetworkParallelism { get; set; } = 4;
+
+    /// <summary>Excel files (.xlsx/.xls/.xlsm) seen during the most recent scan.</summary>
+    public long ExcelFileCount { get; private set; }
 
     public FolderScanner(
         PdfPageCounterService pageCounter,
         DuplicateDetector duplicateDetector,
         int channelCapacity = DefaultChannelCapacity,
-        IDirectoryLister? lister = null)
+        IDirectoryLister? lister = null,
+        ArchivePdfReader? archiveReader = null)
     {
         _pageCounter = pageCounter;
         _duplicateDetector = duplicateDetector;
+        _archiveReader = archiveReader ?? new ArchivePdfReader(pageCounter);
         _channelCapacity = Math.Max(16, channelCapacity);
         _lister = lister ?? new FileSystemDirectoryLister();
     }
@@ -55,6 +65,8 @@ public sealed class FolderScanner
         var isNetwork = NetworkPathValidator.IsNetworkPath(rootPath);
         var parallelism = Math.Max(1, isNetwork ? NetworkParallelism : LocalParallelism);
 
+        ExcelFileCount = 0;
+
         var normalizedRoot = rootPath.TrimEnd('\\');
         var root = new FolderNode(Path.GetFileName(normalizedRoot), normalizedRoot);
         var folderByPath = new ConcurrentDictionary<string, FolderNode>(StringComparer.OrdinalIgnoreCase);
@@ -62,7 +74,7 @@ public sealed class FolderScanner
 
         var fileCount = new ProgressCounter();
 
-        var fileChannel = Channel.CreateBounded<string>(new BoundedChannelOptions(_channelCapacity)
+        var fileChannel = Channel.CreateBounded<ScanItem>(new BoundedChannelOptions(_channelCapacity)
         {
             SingleWriter = false,
             SingleReader = false,
@@ -124,6 +136,7 @@ public sealed class FolderScanner
 
         RecomputeAll(root);
 
+        ExcelFileCount = Interlocked.Read(ref _excelCount);
         Progress?.Invoke(fileCount.Processed, fileCount.Discovered);
         return root;
 
@@ -132,7 +145,7 @@ public sealed class FolderScanner
         async Task DiscoverAsync(
             string startPath,
             ConcurrentDictionary<string, FolderNode> folderMap,
-            ChannelWriter<string> writer,
+            ChannelWriter<ScanItem> writer,
             ProgressCounter counter,
             CancellationToken ct)
         {
@@ -206,33 +219,67 @@ public sealed class FolderScanner
                 foreach (var file in listing.Files)
                 {
                     ct.ThrowIfCancellationRequested();
-                    if (!string.Equals(Path.GetExtension(file), ".pdf", StringComparison.OrdinalIgnoreCase))
+                    var ext = Path.GetExtension(file);
+                    if (string.Equals(ext, ".pdf", StringComparison.OrdinalIgnoreCase))
                     {
-                        continue;
+                        counter.DiscoveredIncrement();
+                        await writer.WriteAsync(new ScanItem(file, IsArchive: false), ct).ConfigureAwait(false);
                     }
-                    counter.DiscoveredIncrement();
-                    await writer.WriteAsync(file, ct).ConfigureAwait(false);
-                }
+                    else if (string.Equals(ext, ".zip", StringComparison.OrdinalIgnoreCase))
+                    {
+                        counter.DiscoveredIncrement();
+                        await writer.WriteAsync(new ScanItem(file, IsArchive: true), ct).ConfigureAwait(false);
+                    }
+                    else if (IsExcelExtension(ext))
+                    {
+                        // Excel files are counted, not parsed: one file = one count.
+                        Interlocked.Increment(ref _excelCount);
+                        ExcelFound?.Invoke();
+                        if (folderMap.TryGetValue(key, out var excelFolder))
+                        {
+                            lock (excelFolder)
+                            {
+                                excelFolder.OwnExcelFileCount++;
+                            }
+                        }
+                    }                }
             }
         }
 
         async Task ConsumeAsync(
-            ChannelReader<string> reader,
+            ChannelReader<ScanItem> reader,
             ConcurrentDictionary<string, FolderNode> folderMap,
             ProgressCounter counter,
             CancellationToken ct)
         {
-            await foreach (var file in reader.ReadAllAsync(ct).ConfigureAwait(false))
+            await foreach (var item in reader.ReadAllAsync(ct).ConfigureAwait(false))
             {
-                var record = ProcessFile(file);
-                HandleFile(record);
+                if (item.IsArchive)
+                {
+                    foreach (var record in ProcessArchive(item.Path))
+                    {
+                        HandleFile(record);
+                    }
+                }
+                else
+                {
+                    HandleFile(ProcessFile(item.Path));
+                }
             }
         }
     }
 
+    private static bool IsExcelExtension(string ext) =>
+        string.Equals(ext, ".xlsx", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(ext, ".xls", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(ext, ".xlsm", StringComparison.OrdinalIgnoreCase);
+
     private static void AttachToFolder(PdfFileRecord record, ConcurrentDictionary<string, FolderNode> folderByPath)
     {
-        var parentKey = (Path.GetDirectoryName(record.FullPath) ?? string.Empty).TrimEnd('\\');
+        // Zipped PDFs live in the folder that holds their archive; loose PDFs in
+        // their own containing folder.
+        var sourcePath = record.SourceArchive ?? record.FullPath;
+        var parentKey = (Path.GetDirectoryName(sourcePath) ?? string.Empty).TrimEnd('\\');
         if (parentKey.Length > 0 && folderByPath.TryGetValue(parentKey, out var folder))
         {
             lock (folder.Files)
@@ -266,6 +313,43 @@ public sealed class FolderScanner
 
         return record;
     }
+
+    /// <summary>
+    /// Expands a .zip archive into one <see cref="PdfFileRecord"/> per PDF entry.
+    /// Entries are attached to the folder that holds the archive, so zipped PDFs
+    /// count toward that folder's file/page totals. A single error record is
+    /// emitted when the archive itself cannot be opened.
+    /// </summary>
+    private IEnumerable<PdfFileRecord> ProcessArchive(string archivePath)
+    {
+        foreach (var pdf in _archiveReader.ReadPdfs(archivePath))
+        {
+            var record = new PdfFileRecord
+            {
+                Name = Path.GetFileName(pdf.EntryName),
+                // Synthetic path keeps entries unique and visibly tied to the archive.
+                FullPath = archivePath + " > " + pdf.EntryName,
+                SourceArchive = archivePath,
+                Size = Math.Max(0, pdf.Size),
+            };
+
+            if (pdf.PageCount >= 0)
+            {
+                record.PageCount = pdf.PageCount;
+                record.IsError = false;
+            }
+            else
+            {
+                record.IsError = true;
+                record.ErrorMessage = pdf.Error ?? "Unknown error.";
+            }
+
+            yield return record;
+        }
+    }
+
+    /// <summary>Work item flowing through the scan channel.</summary>
+    private readonly record struct ScanItem(string Path, bool IsArchive);
 
     private static void RecomputeAll(FolderNode root)
     {

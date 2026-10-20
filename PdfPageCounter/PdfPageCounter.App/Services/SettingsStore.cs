@@ -19,6 +19,9 @@ public sealed class AppSettings
     /// <summary>Show the "Duplicate Pages" summary card.</summary>
     public bool ShowDuplicatePages { get; set; } = true;
 
+    /// <summary>Show the "Excel Files" summary card.</summary>
+    public bool ShowExcelCount { get; set; } = true;
+
     /// <summary>Match duplicates on file name.</summary>
     public bool MatchFileName { get; set; } = true;
 

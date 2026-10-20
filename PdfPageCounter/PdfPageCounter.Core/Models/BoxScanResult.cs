@@ -11,8 +11,11 @@ public sealed class BoxCount
 
     public long PageCount { get; set; }
 
-    /// <summary>Distinct dotted "folder number" folders found under this box (sorted).</summary>
-    public List<string> FolderNumbers { get; } = new();
+    /// <summary>Excel files (.xlsx/.xls/.xlsm) under this box (not counted as PDFs).</summary>
+    public long ExcelFileCount { get; set; }
+
+    /// <summary>Distinct dotted "folder number" folders under this box (sorted), with counts.</summary>
+    public List<FolderEntry> Folders { get; } = new();
 }
 
 /// <summary>Result of a Box Count scan: per-box file and page totals plus any unboxed files.</summary>
@@ -40,4 +43,7 @@ public sealed class BoxScanResult
 
     /// <summary>Pages of every PDF found (boxed + unboxed).</summary>
     public long TotalPages { get; set; }
+
+    /// <summary>Excel files found anywhere in the scan (boxed + unboxed).</summary>
+    public long ExcelFileCount { get; set; }
 }

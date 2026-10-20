@@ -10,6 +10,7 @@ public sealed class SummaryViewModel : INotifyPropertyChanged
 {
     private long _totalPages;
     private long _totalFiles;
+    private long _totalExcelFiles;
     private long _duplicateFileCount;
     private long _uniquePageTotal;
     private long _duplicatePages;
@@ -42,6 +43,13 @@ public sealed class SummaryViewModel : INotifyPropertyChanged
     {
         get => _totalFiles;
         set => SetField(ref _totalFiles, value);
+    }
+
+    /// <summary>Excel files (.xlsx/.xls/.xlsm) found; one file counts as one.</summary>
+    public long TotalExcelFiles
+    {
+        get => _totalExcelFiles;
+        set => SetField(ref _totalExcelFiles, value);
     }
 
     public long DuplicateFileCount
@@ -120,6 +128,7 @@ public sealed class SummaryViewModel : INotifyPropertyChanged
     {
         TotalPages = 0;
         TotalFiles = 0;
+        TotalExcelFiles = 0;
         DuplicateFileCount = 0;
         UniquePageTotal = 0;
         DuplicatePages = 0;
@@ -149,6 +158,10 @@ public sealed class SummaryViewModel : INotifyPropertyChanged
             else if (propertyName == nameof(TotalFiles))
             {
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TotalFilesText)));
+            }
+            else if (propertyName == nameof(TotalExcelFiles))
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TotalExcelFilesText)));
             }
             else if (propertyName == nameof(DuplicateFileCount))
             {
@@ -185,6 +198,7 @@ public sealed class SummaryViewModel : INotifyPropertyChanged
 
     public string TotalPagesText => TotalPages.ToString("N0");
     public string TotalFilesText => TotalFiles.ToString("N0");
+    public string TotalExcelFilesText => TotalExcelFiles.ToString("N0");
     public string DuplicateFileCountText => DuplicateFileCount.ToString("N0");
     public string UniquePageTotalText => UniquePageTotal.ToString("N0");
     public string DuplicatePagesText => DuplicatePages.ToString("N0");

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using PdfPageCounter.Core.Models;
 using PdfPageCounter.Core.Services;
 using UglyToad.PdfPig.Content;
@@ -32,6 +33,33 @@ public class FolderScannerTests : IDisposable
         }
         File.WriteAllBytes(path, builder.Build());
         return path;
+    }
+
+    private static string CreateZip(string path, params (string EntryName, int Pages)[] pdfEntries)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var stream = File.Create(path);
+        using var zip = new ZipArchive(stream, ZipArchiveMode.Create);
+        foreach (var (name, pages) in pdfEntries)
+        {
+            var entry = zip.CreateEntry(name);
+            using var es = entry.Open();
+            var bytes = BuildPdf(pages);
+            es.Write(bytes, 0, bytes.Length);
+        }
+        return path;
+    }
+
+    private static byte[] BuildPdf(int pages)
+    {
+        var builder = new PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(Standard14Font.Helvetica);
+        for (int i = 0; i < pages; i++)
+        {
+            var page = builder.AddPage(PageSize.A4);
+            page.AddText("t", 12, new PdfPoint(25, 700), font);
+        }
+        return builder.Build();
     }
 
     [Fact]
@@ -343,6 +371,72 @@ public class FolderScannerTests : IDisposable
         Assert.Equal(1L, root.TotalFileCount);
         Assert.Equal(3L, root.TotalPageCount);
         Assert.DoesNotContain(root.Children, c => c.Name == "duplicates");
+    }
+
+    [Fact]
+    public async Task Scan_CountsPdfsInsideZip_IntoFolderTotals()
+    {
+        CreatePdf(Path.Combine(_tempRoot, "loose.pdf"), 2);
+        CreateZip(Path.Combine(_tempRoot, "batch.zip"), ("a.pdf", 3), ("sub/b.pdf", 4));
+
+        var scanner = CreateScanner(out _);
+        var root = await scanner.ScanAsync(_tempRoot, CancellationToken.None);
+
+        // The .zip itself is not a file; its two PDFs are.
+        Assert.Equal(3L, root.TotalFileCount);
+        Assert.Equal(9L, root.TotalPageCount); // 2 + 3 + 4
+
+        // Zipped PDFs are attached to the folder holding the archive.
+        Assert.Single(root.Files, f => f.Name == "loose.pdf");
+        Assert.Equal(2, root.Files.Count(f => f.SourceArchive != null));
+    }
+
+    [Fact]
+    public async Task Scan_ZippedPdf_RecordsSourceArchiveAndInnerName()
+    {
+        CreateZip(Path.Combine(_tempRoot, "batch.zip"), ("inner/report.pdf", 5));
+
+        var scanner = CreateScanner(out _);
+        var root = await scanner.ScanAsync(_tempRoot, CancellationToken.None);
+
+        var zipped = Assert.Single(root.Files);
+        Assert.Equal(5, zipped.PageCount);
+        Assert.Equal("report.pdf", zipped.Name);
+        Assert.NotNull(zipped.SourceArchive);
+        Assert.EndsWith("batch.zip", zipped.SourceArchive);
+    }
+
+    [Fact]
+    public async Task Scan_CorruptZip_DoesNotCrash_AndContributesNoPages()
+    {
+        CreatePdf(Path.Combine(_tempRoot, "ok.pdf"), 2);
+        File.WriteAllBytes(Path.Combine(_tempRoot, "broken.zip"), Enumerable.Repeat((byte)0xAB, 512).ToArray());
+
+        var scanner = CreateScanner(out _);
+        var root = await scanner.ScanAsync(_tempRoot, CancellationToken.None);
+
+        // The corrupt archive surfaces as a single error file (never a crash),
+        // and it contributes no pages.
+        Assert.Equal(2L, root.TotalFileCount);
+        Assert.Equal(2L, root.TotalPageCount);
+        Assert.Equal(1L, root.ErrorFileCount);
+    }
+
+    [Fact]
+    public async Task Scan_CountsExcelFilesSeparately_NotAsPdfPages()
+    {
+        CreatePdf(Path.Combine(_tempRoot, "a.pdf"), 3);
+        File.WriteAllText(Path.Combine(_tempRoot, "sheet1.xlsx"), "x");
+        File.WriteAllText(Path.Combine(_tempRoot, "sheet2.xls"), "x");
+        File.WriteAllText(Path.Combine(_tempRoot, "notes.txt"), "x");
+
+        var scanner = CreateScanner(out _);
+        var root = await scanner.ScanAsync(_tempRoot, CancellationToken.None);
+
+        Assert.Equal(1L, root.TotalFileCount);      // only the PDF
+        Assert.Equal(3L, root.TotalPageCount);
+        Assert.Equal(2L, scanner.ExcelFileCount);   // two Excel files
+        Assert.Equal(2L, root.TotalExcelFileCount);
     }
 
     [Fact]

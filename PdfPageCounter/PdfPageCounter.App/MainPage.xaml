@@ -187,6 +187,7 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition x:Name="CardColTotalPages" Width="*" />
                                 <ColumnDefinition x:Name="CardColTotalFiles" Width="*" />
+                                <ColumnDefinition x:Name="CardColExcelFiles" Width="*" />
                                 <ColumnDefinition x:Name="CardColDuplicateFiles" Width="*" />
                                 <ColumnDefinition x:Name="CardColDuplicatePages" Width="*" />
                                 <ColumnDefinition x:Name="CardColUniquePages" Width="*" />
@@ -226,8 +227,26 @@
                                 </Grid>
                             </Border>
 
-                            <!-- Card 3: Duplicate Files (Soft Purple) -->
+                            <!-- Card 3: Excel Files (Soft Teal) -->
                             <Border Grid.Column="2" Style="{StaticResource SummaryCardStyle}"
+                                    Visibility="{Binding Settings.ShowExcelCount, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#E6F4EA">
+                                        <FontIcon Glyph="&#xE9F9;" FontSize="20" Foreground="#0F7B6C" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock Text="Excel Files" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Summary.TotalExcelFilesText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Card 4: Duplicate Files (Soft Purple) -->
+                            <Border Grid.Column="3" Style="{StaticResource SummaryCardStyle}"
                                     Visibility="{Binding Settings.ShowDuplicateCount, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <Grid ColumnSpacing="12" VerticalAlignment="Center">
                                     <Grid.ColumnDefinitions>
@@ -244,8 +263,8 @@
                                 </Grid>
                             </Border>
 
-                            <!-- Card 4: Duplicate Pages (Soft Amber) -->
-                            <Border Grid.Column="3" Style="{StaticResource SummaryCardStyle}"
+                            <!-- Card 5: Duplicate Pages (Soft Amber) -->
+                            <Border Grid.Column="4" Style="{StaticResource SummaryCardStyle}"
                                     Visibility="{Binding Settings.ShowDuplicatePages, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <Grid ColumnSpacing="12" VerticalAlignment="Center">
                                     <Grid.ColumnDefinitions>
@@ -262,8 +281,8 @@
                                 </Grid>
                             </Border>
 
-                            <!-- Card 5: Unique Pages (Soft Cyan) -->
-                            <Border Grid.Column="4" Style="{StaticResource SummaryCardStyle}"
+                            <!-- Card 6: Unique Pages (Soft Cyan) -->
+                            <Border Grid.Column="5" Style="{StaticResource SummaryCardStyle}"
                                     Visibility="{Binding Settings.ShowUniquePageCount, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <Grid ColumnSpacing="12" VerticalAlignment="Center">
                                     <Grid.ColumnDefinitions>
@@ -352,6 +371,10 @@
 
                                                 <!-- Actions / Badges / Copy Paths -->
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                    <Border Background="#0F7B6C" CornerRadius="8" Padding="6,1"
+                                                            Visibility="{x:Bind IsZipped, Mode=OneTime}">
+                                                        <TextBlock Text="Zipped" FontSize="11" Foreground="White" />
+                                                    </Border>
                                                     <Border Background="#FFB900" CornerRadius="8" Padding="6,1"
                                                             Visibility="{x:Bind IsError, Mode=OneTime}">
                                                         <TextBlock Text="Error" FontSize="11" Foreground="Black" />
@@ -468,6 +491,7 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="130" />
                                             <ColumnDefinition Width="120" />
+                                            <ColumnDefinition Width="110" />
                                         </Grid.ColumnDefinitions>
                                         <Border Grid.Column="0" BorderThickness="1,0,1,1"
                                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
@@ -489,6 +513,11 @@
                                                 Background="{ThemeResource LayerFillColorDefaultBrush}" Padding="8,6">
                                             <TextBlock Text="Total Pages" FontWeight="SemiBold" HorizontalAlignment="Center" />
                                         </Border>
+                                        <Border Grid.Column="4" BorderThickness="0,0,1,1"
+                                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                Background="{ThemeResource LayerFillColorDefaultBrush}" Padding="8,6">
+                                            <TextBlock Text="Excel Files" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                        </Border>
                                     </Grid>
 
                                     <!-- Data rows with cell lines -->
@@ -501,6 +530,7 @@
                                                         <ColumnDefinition Width="*" />
                                                         <ColumnDefinition Width="130" />
                                                         <ColumnDefinition Width="120" />
+                                                        <ColumnDefinition Width="110" />
                                                     </Grid.ColumnDefinitions>
 
                                                     <Border Grid.Column="0" BorderThickness="1,0,1,1"
@@ -538,6 +568,10 @@
                                                     <Border Grid.Column="3" BorderThickness="0,0,1,1"
                                                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Padding="8,4">
                                                         <TextBlock Text="{x:Bind PageCountText}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <Border Grid.Column="4" BorderThickness="0,0,1,1"
+                                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Padding="8,4">
+                                                        <TextBlock Text="{x:Bind ExcelCountText}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                     </Border>
                                                 </Grid>
                                             </DataTemplate>
@@ -578,6 +612,9 @@
                             <ToggleSwitch Header="Show duplicate pages"
                                           IsOn="{Binding Settings.ShowDuplicatePages, Mode=TwoWay}"
                                           OnContent="Duplicate pages appear as a card" OffContent="Duplicate pages hidden" />
+                            <ToggleSwitch Header="Show Excel files count"
+                                          IsOn="{Binding Settings.ShowExcelCount, Mode=TwoWay}"
+                                          OnContent="Excel files appear as a card" OffContent="Excel files hidden" />
                         </StackPanel>
 
                         <StackPanel Spacing="6">

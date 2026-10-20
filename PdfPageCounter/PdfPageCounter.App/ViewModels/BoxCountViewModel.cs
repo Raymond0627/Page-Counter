@@ -16,6 +16,8 @@ public sealed class BoxCountRow
 
     public long PageCount { get; init; }
 
+    public long ExcelCount { get; init; }
+
     public bool IsNoBox { get; init; }
 
     /// <summary>Folder numbers (box rows) or relative folder paths (No box row).</summary>
@@ -24,6 +26,8 @@ public sealed class BoxCountRow
     public string CountText => Count.ToString("N0");
 
     public string PageCountText => PageCount.ToString("N0");
+
+    public string ExcelCountText => ExcelCount.ToString("N0");
 
     public bool HasFolders => Folders.Count > 0;
 
@@ -228,7 +232,8 @@ public sealed partial class BoxCountViewModel : ObservableObject
                 Label = box.Label,
                 Count = box.FileCount,
                 PageCount = box.PageCount,
-                Folders = box.FolderNumbers.Select(n => new FolderEntry { Text = n }).ToList(),
+                ExcelCount = box.ExcelFileCount,
+                Folders = box.Folders.ToList(),
             });
         }
         Results.Add(new BoxCountRow
@@ -236,6 +241,7 @@ public sealed partial class BoxCountViewModel : ObservableObject
             Label = "No box",
             Count = result.UnboxedFileCount,
             PageCount = result.UnboxedPageCount,
+            ExcelCount = 0,
             IsNoBox = true,
             Folders = result.UnboxedFolders.ToList(),
         });

@@ -6,6 +6,12 @@ public sealed class PdfFileRecord
 
     public string FullPath { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Full path of the .zip archive this PDF was read from, or null when the
+    /// PDF is a loose file on disk. Lets the UI show where a zipped PDF lives.
+    /// </summary>
+    public string? SourceArchive { get; set; }
+
     public int PageCount { get; set; }
 
     /// <summary>File size in bytes; used with name+page count to match duplicates.</summary>
@@ -25,6 +31,9 @@ public sealed class PdfFileRecord
 
     /// <summary>True when the file is part of a duplicate group (original or duplicate).</summary>
     public bool IsGrouped => IsDuplicate || IsOriginal;
+
+    /// <summary>True when this PDF was read out of a .zip archive.</summary>
+    public bool IsZipped => !string.IsNullOrEmpty(SourceArchive);
 
     public long? DuplicateGroupId { get; set; }
 }

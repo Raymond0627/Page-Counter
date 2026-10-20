@@ -63,6 +63,24 @@ public sealed class PdfPageCounterService
         }
     }
 
+    /// <summary>
+    /// Reads the page count from an already-opened stream (e.g. a PDF entry
+    /// inside a .zip). <paramref name="name"/> is only used in error messages.
+    /// The stream must be seekable and positioned at the start.
+    /// </summary>
+    public (int PageCount, string? ErrorMessage) TryGetPageCountFromStream(Stream stream, string name)
+    {
+        try
+        {
+            using var document = PdfDocument.Open(stream);
+            return (document.NumberOfPages, null);
+        }
+        catch (Exception ex)
+        {
+            return (-1, DescribeError(ex));
+        }
+    }
+
     private static string DescribeError(Exception ex)
     {
         switch (ex)
