@@ -4,10 +4,9 @@
 
 .DESCRIPTION
     Runs the full packaging pipeline:
-      1. dotnet publish  - self-contained .NET 8, win-x64
+      1. dotnet publish  - self-contained .NET 8 + Windows App SDK, win-x64
       2. stages the publish output into installer\staging
-      3. stages the Windows App Runtime redistributable into installer\redist
-      4. compiles installer\setup.iss into installer\output\*Setup.exe
+      3. compiles installer\setup.iss into installer\output\*Setup.exe
 
 .PARAMETER Configuration
     Build configuration. Default: Release.
@@ -16,7 +15,7 @@
     Overrides AppVersion passed to the Inno Setup script.
 
 .PARAMETER SkipPublish
-    Reuses the existing installer\staging and installer\redist folders and only
+    Reuses the existing installer\staging folder and only
     recompiles the installer. Useful when iterating on setup.iss.
 
 .EXAMPLE
@@ -37,13 +36,9 @@ $installerDir = $PSScriptRoot
 $solutionDir  = Split-Path -Parent $installerDir
 $appProj      = Join-Path $solutionDir 'PdfPageCounter.App\PdfPageCounter.App.csproj'
 $stagingDir   = Join-Path $installerDir 'staging'
-$redistDir    = Join-Path $installerDir 'redist'
 $outputDir    = Join-Path $installerDir 'output'
 
 $rid            = 'win-x64'
-$wasdkVersion   = '2.4.0'
-$runtimeMsixRel = "tools\MSIX\win10-x64\Microsoft.WindowsAppRuntime.2.msix"
-$runtimeMsixName= 'Microsoft.WindowsAppRuntime.2.msix'
 $isccCandidates = @(
     "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
     "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
@@ -75,8 +70,8 @@ if (-not $SkipPublish) {
     # Always start from a clean staging folder so removed files cannot linger
     # in the installer from a previous run.
     Write-Host '==> Cleaning staging folders' -ForegroundColor Cyan
-    Remove-Item -LiteralPath $stagingDir, $redistDir -Recurse -Force -ErrorAction SilentlyContinue
-    New-Item -ItemType Directory -Path $stagingDir, $redistDir -Force | Out-Null
+    Remove-Item -LiteralPath $stagingDir -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Path $stagingDir -Force | Out-Null
 
     Write-Host '==> Publishing self-contained ($rid, $Configuration)' -ForegroundColor Cyan
     & $dotnet publish $appProj `
@@ -86,22 +81,9 @@ if (-not $SkipPublish) {
         --self-contained true `
         -o $stagingDir
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE." }
-
-    # The Windows App SDK is framework-dependent (WindowsAppSDKSelfContained=false
-    # in the csproj), so the runtime framework package must ship with the setup.
-    $msix = Join-Path $env:USERPROFILE ".nuget\packages\microsoft.windowsappsdk.runtime\$wasdkVersion\$runtimeMsixRel"
-    if (-not (Test-Path -LiteralPath $msix)) {
-        & $dotnet restore $appProj | Out-Null
-    }
-    if (-not (Test-Path -LiteralPath $msix)) {
-        throw "Windows App Runtime redistributable not found at: $msix"
-    }
-
-    Write-Host "==> Staging Windows App Runtime $wasdkVersion redistributable" -ForegroundColor Cyan
-    Copy-Item -LiteralPath $msix -Destination (Join-Path $redistDir $runtimeMsixName) -Force
 }
 
-foreach ($required in @($stagingDir, $redistDir)) {
+foreach ($required in @($stagingDir)) {
     if (-not (Test-Path -LiteralPath $required)) {
         throw "Missing '$required'. Run without -SkipPublish to build it."
     }

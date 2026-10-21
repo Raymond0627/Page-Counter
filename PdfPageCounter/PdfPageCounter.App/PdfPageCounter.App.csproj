@@ -5,6 +5,7 @@
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <AssemblyName>LumeedPcount</AssemblyName>
     <RootNamespace>PdfPageCounter_App</RootNamespace>
+    <Version>1.2.8</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Embeds Assets\AppIcon.ico into the PE so Explorer, the taskbar, Start
          Menu and Add/Remove Programs show the app logo. The <Content> item
@@ -22,14 +23,12 @@
     <Nullable>enable</Nullable>
 
     <!--
-      Unpackaged deployment. .NET is self-contained (portable runtime in the app
-      folder). The Windows App SDK runtime is framework-dependent: it is resolved
-      via the bootstrap auto-initializer against the machine-installed WinApp
-      Runtime, which is more reliable than WASDK self-contained for unpackaged
-      apps.
+      Unpackaged deployment. Both .NET and the Windows App SDK runtime are
+      self-contained (portable runtimes in the app folder), so the app has no
+      dependency on a machine-installed WinApp Runtime.
     -->
     <WindowsPackageType>None</WindowsPackageType>
-    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
   </PropertyGroup>
 
   <ItemGroup>
