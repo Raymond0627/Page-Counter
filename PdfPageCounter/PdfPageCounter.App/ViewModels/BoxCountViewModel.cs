@@ -113,6 +113,29 @@ public sealed partial class BoxCountViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Populates the tab from results derived from a completed Scan-tab scan, so
+    /// the same tree does not have to be walked a second time. Skipped while a
+    /// Box-tab scan of its own is running (that scan will publish its own result).
+    /// </summary>
+    public void LoadFromScan(BoxScanResult result, string path)
+    {
+        if (IsScanning)
+        {
+            return;
+        }
+
+        ClearError();
+        _lastResult = result;
+        BoxPath = path;
+        ScopeText = path;
+        ScanningLabel = string.Empty;
+        BuildRows(result);
+        HasResults = true;
+        CanExport = true;
+        StatusText = $"Loaded from Scan tab — {result.Boxes.Count:N0} box(es), {result.TotalFiles:N0} PDF file(s), {result.TotalPages:N0} page(s).";
+    }
+
     [RelayCommand]
     private async Task ScanBoxesAsync()
     {

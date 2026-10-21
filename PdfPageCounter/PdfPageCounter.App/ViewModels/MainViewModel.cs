@@ -177,6 +177,10 @@ public sealed partial class MainViewModel : ObservableObject
             _rootModel = root;
             var cancelled = cts.IsCancellationRequested;
 
+            // Derive the Box Count view from the tree we just built (off the UI
+            // thread) so the Box tab is ready without a second filesystem walk.
+            var boxResult = await Task.Run(() => BoxResultBuilder.Build(root));
+
             await _dispatcher.EnqueueAsync(() =>
             {
                 // Clear the scanning flag first so the live-refresh timer can no
@@ -198,6 +202,7 @@ public sealed partial class MainViewModel : ObservableObject
                 }
 
                 UpdateIsolateAvailability(root);
+                Boxes.LoadFromScan(boxResult, root.FullPath);
             });
         }
         catch (OperationCanceledException)
@@ -568,10 +573,15 @@ public sealed partial class MainViewModel : ObservableObject
             Summary.TotalExcelFiles = _displayExcelCount;
             Summary.ProgressText = $"{_displayTotalFiles:N0} files processed";
 
-            // Advance the pulsing ellipsis roughly every half second (5 x 100 ms).
+            // Advance the pulsing ellipsis roughly every half second (5 x 100 ms),
+            // and refresh the duplicate-derived cards on the same cadence so they
+            // update live without contending with the scanner on every tick.
             if (++_dotTick % 5 == 0)
             {
                 _dotFrame = (_dotFrame + 1) % 3;
+                Summary.DuplicateFileCount = _duplicateDetector.DuplicateFileCount();
+                Summary.DuplicatePages = _duplicateDetector.DuplicatePageCount();
+                Summary.UniquePageTotal = _duplicateDetector.UniquePageTotal();
             }
             Summary.ScanningLabel = (_cancelRequested ? "Stopping" : "Scanning") + new string('.', _dotFrame + 1);
         }
