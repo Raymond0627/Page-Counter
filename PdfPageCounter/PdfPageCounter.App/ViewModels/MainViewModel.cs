@@ -43,6 +43,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public BoxCountViewModel Boxes { get; }
 
+    public BatchUnzipViewModel Unzip { get; }
+
     public ObservableCollection<FolderNodeViewModel> TreeRoots { get; } = new();
 
     public ObservableCollection<PdfFileRecord> SelectedFolderFiles { get; } = new();
@@ -84,6 +86,7 @@ public sealed partial class MainViewModel : ObservableObject
         _duplicateDetector = new DuplicateDetector();
         _scanner = new FolderScanner(_pageCounter, _duplicateDetector);
         Boxes = new BoxCountViewModel(dispatcher, _pageCounter);
+        Unzip = new BatchUnzipViewModel(dispatcher);
 
         _scanner.Progress += OnScanProgress;
         _scanner.FileProcessed += OnFileProcessed;

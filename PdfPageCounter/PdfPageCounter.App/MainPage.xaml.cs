@@ -303,4 +303,64 @@ public sealed partial class MainPage : Page
             await _viewModel.Boxes.ExportToAsync(file.Path);
         }
     }
+
+    private async void UnzipBrowseButton_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new FolderPicker();
+        picker.FileTypeFilter.Add("*");
+
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainAppWindow!);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+
+        var folder = await picker.PickSingleFolderAsync();
+        if (folder != null)
+        {
+            _viewModel.Unzip.BrowseSelected(folder.Path);
+        }
+    }
+
+    private async void UnzipPathTextBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            await StartBatchUnzipAsync();
+        }
+    }
+
+    private async void UnzipStartButton_Click(object sender, RoutedEventArgs e)
+    {
+        await StartBatchUnzipAsync();
+    }
+
+    private async Task StartBatchUnzipAsync()
+    {
+        if (_viewModel.Unzip.IsScanning)
+        {
+            return;
+        }
+
+        var path = _viewModel.Unzip.UnzipPath?.Trim();
+        if (!string.IsNullOrEmpty(path))
+        {
+            var dialog = new ContentDialog
+            {
+                Title = "Batch unzip",
+                Content = $"Scan \"{path}\" for .zip files, extract each into a new folder beside it, " +
+                          "and delete the original .zip after a successful extract?" +
+                          Environment.NewLine + Environment.NewLine +
+                          "This cannot be undone.",
+                PrimaryButtonText = "Extract",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = XamlRoot,
+            };
+
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            {
+                return;
+            }
+        }
+
+        await _viewModel.Unzip.RunUnzipCommand.ExecuteAsync(null);
+    }
 }

@@ -584,6 +584,225 @@
                 </Grid>
             </TabViewItem>
 
+            <!-- ======================= Batch Unzip tab ======================= -->
+            <TabViewItem Header="Batch Unzip">
+                <TabViewItem.IconSource>
+                    <FontIconSource Glyph="&#xE896;" />
+                </TabViewItem.IconSource>
+                <Grid Margin="12,6,12,12" RowSpacing="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Padding="10,8" CornerRadius="10"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Button Grid.Column="0" Content="Browse Local…" Click="UnzipBrowseButton_Click" VerticalAlignment="Center" />
+
+                            <TextBox Grid.Column="1" PlaceholderText="Enter folder path or \\server\share\folder"
+                                     Text="{Binding Unzip.UnzipPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     KeyDown="UnzipPathTextBox_KeyDown" VerticalAlignment="Center" />
+
+                            <Button Grid.Column="2" Style="{StaticResource AccentButtonStyle}"
+                                    Click="UnzipStartButton_Click" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE896;" FontSize="13" />
+                                    <TextBlock Text="Unzip all" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Grid.Column="3" Content="Cancel"
+                                    Command="{Binding Unzip.CancelUnzipCommand}"
+                                    Visibility="{Binding Unzip.IsScanning, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
+                                    VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <InfoBar Grid.Row="1" Severity="Error" IsOpen="{Binding Unzip.HasError}"
+                             Title="{Binding Unzip.ErrorMessage}" />
+
+                    <StackPanel Grid.Row="2" Spacing="4">
+                        <ProgressBar IsIndeterminate="True"
+                                     Visibility="{Binding Unzip.IsScanning, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                     Maximum="100" />
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Unzip.ScanningLabel}" FontWeight="SemiBold"
+                                       Visibility="{Binding Unzip.IsScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <TextBlock Text="{Binding Unzip.StatusText}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Grid Grid.Row="3" ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#EBF3FC">
+                                    <FontIcon Glyph="&#xE8B7;" FontSize="20" Foreground="#2B78E4" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="Zips Found" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Unzip.ZipsFoundText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="1" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#E6F4EA">
+                                    <FontIcon Glyph="&#xE73E;" FontSize="20" Foreground="#107C10" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="Extracted" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Unzip.ExtractedCountText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="2" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#FDE8E8">
+                                    <FontIcon Glyph="&#xE783;" FontSize="20" Foreground="#C42B1C" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="Failed" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Unzip.FailedCountText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="3" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#FEF3C7">
+                                    <FontIcon Glyph="&#xE7BA;" FontSize="20" Foreground="#D97706" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="Skipped" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Unzip.SkippedCountText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <Border Grid.Row="4" Padding="10" CornerRadius="10"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid RowSpacing="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="4,2,0,2">
+                                <FontIcon Glyph="&#xE896;" FontSize="15" Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
+                                <TextBlock Text="Extracted archives" FontWeight="SemiBold" FontSize="14" />
+                            </StackPanel>
+
+                            <Border Grid.Row="1" Padding="8,6" CornerRadius="6"
+                                    Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" MinWidth="140" />
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="70" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="240" />
+                                        <ColumnDefinition Width="*" MinWidth="120" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Zip File" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="1" Text="Status" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="2" Text="Files" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Right" />
+                                    <TextBlock Grid.Column="3" Text="Size" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Right" />
+                                    <TextBlock Grid.Column="4" Text="Output Folder" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="5" Text="Error" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                            </Border>
+
+                            <ListView Grid.Row="2" ItemsSource="{Binding Unzip.Results}" SelectionMode="None">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:BatchUnzipRow">
+                                        <Grid Padding="4,4" ColumnSpacing="12" HorizontalAlignment="Stretch">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" MinWidth="140" />
+                                                <ColumnDefinition Width="120" />
+                                                <ColumnDefinition Width="70" />
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="240" />
+                                                <ColumnDefinition Width="*" MinWidth="120" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE8B7;" FontSize="15" Foreground="#0F7B6C" VerticalAlignment="Center" />
+                                                <TextBlock Text="{x:Bind ZipName}" TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind FullPath}" />
+                                            </StackPanel>
+
+                                            <TextBlock Grid.Column="1" Text="{x:Bind Status}" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" />
+
+                                            <TextBlock Grid.Column="2" Text="{x:Bind FilesText}" HorizontalAlignment="Right"
+                                                       VerticalAlignment="Center" />
+
+                                            <TextBlock Grid.Column="3" Text="{x:Bind SizeText}" HorizontalAlignment="Right"
+                                                       VerticalAlignment="Center" />
+
+                                            <TextBlock Grid.Column="4" Text="{x:Bind OutputFolder}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind OutputFolder}" />
+
+                                            <TextBlock Grid.Column="5" Text="{x:Bind Error}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind Error}"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabViewItem>
+
             <!-- ======================= Settings tab ======================= -->
             <TabViewItem Header="Settings">
                 <TabViewItem.IconSource>
