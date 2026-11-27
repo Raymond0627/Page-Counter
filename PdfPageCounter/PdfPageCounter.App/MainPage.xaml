@@ -411,6 +411,871 @@
                 </Grid>
             </TabViewItem>
 
+            <!-- ======================= Clean Names tab ======================= -->
+            <TabViewItem Header="Clean Names">
+                <TabViewItem.IconSource>
+                    <FontIconSource Glyph="&#xE8AC;" />
+                </TabViewItem.IconSource>
+                <Grid Margin="12,6,12,12" RowSpacing="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Row 0: folder path + scan -->
+                    <Border Grid.Row="0" Padding="10,8" CornerRadius="10"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Button Grid.Column="0" Content="Browse Local…" Click="CleanBrowseButton_Click" VerticalAlignment="Center" />
+
+                            <TextBox Grid.Column="1" x:Name="CleanPathTextBox"
+                                     PlaceholderText="Enter folder path or \\server\share\folder"
+                                     Text="{Binding CleanNames.FolderPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     KeyDown="CleanPathTextBox_KeyDown"
+                                     VerticalAlignment="Center" />
+
+                            <Button Grid.Column="2" Style="{StaticResource AccentButtonStyle}"
+                                    Command="{Binding CleanNames.ScanCommand}"
+                                    IsEnabled="{Binding CleanNames.CanScan}"
+                                    VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE721;" FontSize="13" />
+                                    <TextBlock Text="Scan" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Grid.Column="3" Content="Cancel"
+                                    Command="{Binding CleanNames.CancelCommand}"
+                                    Visibility="{Binding CleanNames.IsBusy, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
+                                    VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Row 1: error banner -->
+                    <InfoBar Grid.Row="1" Severity="Error" IsOpen="{Binding CleanNames.HasError}"
+                             Title="{Binding CleanNames.ErrorMessage}" />
+
+                    <!-- Row 2: rules -->
+                    <Border Grid.Row="2" Padding="12,8" CornerRadius="8"
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid ColumnSpacing="8" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Grid.Column="0" Glyph="&#xE8AC;" FontSize="14"
+                                      Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
+                            <TextBlock Grid.Column="1" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       Text="Rules:  &amp; → and   ·   ñ → n   ·   Ñ → N   ·   PDF filenames only; folder names are not changed." />
+                        </Grid>
+                    </Border>
+
+                    <!-- Row 3: progress + status -->
+                    <StackPanel Grid.Row="3" Spacing="4">
+                        <ProgressBar IsIndeterminate="True"
+                                     Visibility="{Binding CleanNames.IsBusy, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
+                                     Maximum="100" />
+                        <TextBlock Text="{Binding CleanNames.StatusText}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" />
+                    </StackPanel>
+
+                    <!-- Row 4: summary cards -->
+                    <Grid Grid.Row="4" ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#EBF3FC">
+                                    <FontIcon Glyph="&#xE8A5;" FontSize="20" Foreground="#2B78E4" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="PDFs Found" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding CleanNames.PdfCountText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="1" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#E6F4EA">
+                                    <FontIcon Glyph="&#xE8AC;" FontSize="20" Foreground="#107C10" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="To Rename" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding CleanNames.ReadyCountText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="2" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#E8F7F4">
+                                    <FontIcon Glyph="&#xE73E;" FontSize="20" Foreground="#0F7B6C" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="No Change" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding CleanNames.NoChangeCountText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="3" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#F3E8FD">
+                                    <FontIcon Glyph="&#xE8C8;" FontSize="20" Foreground="#7A3E9D" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="Duplicates" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding CleanNames.DuplicateCountText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="4" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#FEF3C7">
+                                    <FontIcon Glyph="&#xE7BA;" FontSize="20" Foreground="#D97706" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="Non-PDF Skipped" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding CleanNames.SkippedCountText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- Row 5: preview table -->
+                    <Border Grid.Row="5" Padding="10" CornerRadius="10"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid RowSpacing="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="4,2,0,2">
+                                <FontIcon Glyph="&#xE8AC;" FontSize="15" Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
+                                <TextBlock Text="Filename preview" FontWeight="SemiBold" FontSize="14" />
+                            </StackPanel>
+
+                            <Border Grid.Row="1" Padding="8,6" CornerRadius="6"
+                                    Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" MinWidth="150" />
+                                        <ColumnDefinition Width="*" MinWidth="150" />
+                                        <ColumnDefinition Width="*" MinWidth="120" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="140" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Current Name" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="1" Text="New Name" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="2" Text="Folder" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="3" Text="Size" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Right" />
+                                    <TextBlock Grid.Column="4" Text="Status" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                            </Border>
+
+                            <ListView Grid.Row="2" ItemsSource="{Binding CleanNames.Rows}" SelectionMode="None">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="Padding" Value="4,2" />
+                                        <Setter Property="MinHeight" Value="0" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CleanNameRow">
+                                        <Grid Padding="4" ColumnSpacing="12" HorizontalAlignment="Stretch">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" MinWidth="150" />
+                                                <ColumnDefinition Width="*" MinWidth="150" />
+                                                <ColumnDefinition Width="*" MinWidth="120" />
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="140" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <TextBlock Grid.Column="0" Text="{x:Bind CurrentName}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind SourcePath}" />
+                                            <TextBlock Grid.Column="1" Text="{x:Bind ProposedName}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind ProposedName}" />
+                                            <TextBlock Grid.Column="2" Text="{x:Bind Folder}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind Folder}" />
+                                            <TextBlock Grid.Column="3" Text="{x:Bind SizeText}" HorizontalAlignment="Right"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="4" Text="{x:Bind Status, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind Note, Mode=OneWay}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </Grid>
+                    </Border>
+
+                    <!-- Row 6: actions -->
+                    <Grid Grid.Row="6" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12"
+                                   Text="Nothing changes until you click Rename. The operation can be undone."
+                                   TextWrapping="Wrap" />
+
+                        <Button Grid.Column="1" Style="{StaticResource AccentButtonStyle}"
+                                Click="CleanRenameButton_Click"
+                                IsEnabled="{Binding CleanNames.CanRename}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE8AC;" FontSize="13" />
+                                <TextBlock Text="Rename files" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Grid.Column="2" Content="Undo last rename"
+                                Click="CleanUndoButton_Click"
+                                IsEnabled="{Binding CleanNames.CanUndo}" />
+
+                        <Button Grid.Column="3" Content="Open report"
+                                Click="CleanOpenReportButton_Click"
+                                IsEnabled="{Binding CleanNames.HasReport}" />
+                    </Grid>
+                </Grid>
+            </TabViewItem>
+
+            <!-- ======================= Renumber tab ======================= -->
+            <TabViewItem Header="Renumber">
+                <TabViewItem.IconSource>
+                    <FontIconSource Glyph="&#xE8EF;" />
+                </TabViewItem.IconSource>
+                <Grid Margin="12,6,12,12" RowSpacing="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Row 0: folder path + scan -->
+                    <Border Grid.Row="0" Padding="10,8" CornerRadius="10"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Button Grid.Column="0" Content="Browse Local…" Click="RenumberBrowseButton_Click" VerticalAlignment="Center" />
+
+                            <TextBox Grid.Column="1" x:Name="RenumberPathTextBox"
+                                     PlaceholderText="Enter folder path or \\server\share\folder"
+                                     Text="{Binding Renumber.FolderPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     KeyDown="RenumberPathTextBox_KeyDown"
+                                     VerticalAlignment="Center" />
+
+                            <Button Grid.Column="2" Style="{StaticResource AccentButtonStyle}"
+                                    Command="{Binding Renumber.ScanCommand}"
+                                    IsEnabled="{Binding Renumber.CanScan}"
+                                    VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE721;" FontSize="13" />
+                                    <TextBlock Text="Scan" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Grid.Column="3" Content="Cancel"
+                                    Command="{Binding Renumber.CancelCommand}"
+                                    Visibility="{Binding Renumber.IsBusy, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
+                                    VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Row 1: error banner -->
+                    <InfoBar Grid.Row="1" Severity="Error" IsOpen="{Binding Renumber.HasError}"
+                             Title="{Binding Renumber.ErrorMessage}" />
+
+                    <!-- Row 2: rules -->
+                    <Border Grid.Row="2" Padding="12,8" CornerRadius="8"
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid ColumnSpacing="8" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Grid.Column="0" Glyph="&#xE8EF;" FontSize="14"
+                                      Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
+                            <TextBlock Grid.Column="1" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       Text="Rules: 4-digit prefix = document count · 10-digit prefix = YYYYMM + count · Existing unique counts are kept; only colliding counts are renumbered · Fast mode skips same-size copies with the same modified time." />
+                            <CheckBox Grid.Column="2" Content="Verify content (slow)"
+                                      IsChecked="{Binding Renumber.VerifyContent, Mode=TwoWay}"
+                                      IsEnabled="{Binding Renumber.CanScan}"
+                                      VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Row 3: progress + status -->
+                    <StackPanel Grid.Row="3" Spacing="4">
+                        <ProgressBar IsIndeterminate="True"
+                                     Visibility="{Binding Renumber.IsBusy, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
+                                     Maximum="100" />
+                        <TextBlock Text="{Binding Renumber.StatusText}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" />
+                    </StackPanel>
+
+                    <!-- Row 4: summary cards -->
+                    <Grid Grid.Row="4" ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#EBF3FC">
+                                    <FontIcon Glyph="&#xE8A5;" FontSize="20" Foreground="#2B78E4" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="PDFs Seen" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Renumber.PdfCountText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="1" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#E6F4EA">
+                                    <FontIcon Glyph="&#xE8EF;" FontSize="20" Foreground="#107C10" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="To Renumber" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Renumber.ReadyCountText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="2" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#E8F7F4">
+                                    <FontIcon Glyph="&#xE73E;" FontSize="20" Foreground="#0F7B6C" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="No Change" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Renumber.NoChangeCountText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="3" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#F3E8FD">
+                                    <FontIcon Glyph="&#xE8C8;" FontSize="20" Foreground="#7A3E9D" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="Duplicates" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Renumber.DuplicateCountText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="4" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#FEF3C7">
+                                    <FontIcon Glyph="&#xE7BA;" FontSize="20" Foreground="#D97706" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="Invalid / Skipped" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Renumber.SkippedCountText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- Row 5: preview table -->
+                    <Border Grid.Row="5" Padding="10" CornerRadius="10"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid RowSpacing="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="4,2,0,2">
+                                <FontIcon Glyph="&#xE8EF;" FontSize="15" Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
+                                <TextBlock Text="Document count preview" FontWeight="SemiBold" FontSize="14" />
+                            </StackPanel>
+
+                            <TextBlock Grid.Row="1" Text="{Binding Renumber.PreviewNote}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12"
+                                       TextWrapping="Wrap" Margin="4,0,0,2" />
+
+                            <Border Grid.Row="2" Padding="8,6" CornerRadius="6"
+                                    Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" MinWidth="180" />
+                                        <ColumnDefinition Width="*" MinWidth="180" />
+                                        <ColumnDefinition Width="*" MinWidth="110" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="140" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Current Name" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="1" Text="New Name" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="2" Text="Folder" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="3" Text="Size" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Right" />
+                                    <TextBlock Grid.Column="4" Text="Status" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                            </Border>
+
+                            <ListView Grid.Row="3" ItemsSource="{Binding Renumber.Rows}" SelectionMode="None">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="Padding" Value="4,2" />
+                                        <Setter Property="MinHeight" Value="0" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:DocCountRow">
+                                        <Grid Padding="4" ColumnSpacing="12" HorizontalAlignment="Stretch">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" MinWidth="180" />
+                                                <ColumnDefinition Width="*" MinWidth="180" />
+                                                <ColumnDefinition Width="*" MinWidth="110" />
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="140" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <TextBlock Grid.Column="0" Text="{x:Bind CurrentName}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind SourcePath}" />
+                                            <TextBlock Grid.Column="1" Text="{x:Bind ProposedName}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind ProposedName}" />
+                                            <TextBlock Grid.Column="2" Text="{x:Bind Folder}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind Folder}" />
+                                            <TextBlock Grid.Column="3" Text="{x:Bind SizeText}" HorizontalAlignment="Right"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="4" Text="{x:Bind Status, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind Note, Mode=OneWay}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </Grid>
+                    </Border>
+
+                    <!-- Row 6: actions -->
+                    <Grid Grid.Row="6" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12"
+                                   Text="Only the count prefix changes. Company, division, and date text stay exactly as they are."
+                                   TextWrapping="Wrap" />
+
+                        <Button Grid.Column="1" Style="{StaticResource AccentButtonStyle}"
+                                Click="RenumberButton_Click"
+                                IsEnabled="{Binding Renumber.CanRename}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE8EF;" FontSize="13" />
+                                <TextBlock Text="Renumber files" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Grid.Column="2" Content="Undo last renumber"
+                                Click="RenumberUndoButton_Click"
+                                IsEnabled="{Binding Renumber.CanUndo}" />
+
+                        <Button Grid.Column="3" Content="Open report"
+                                Click="RenumberOpenReportButton_Click"
+                                IsEnabled="{Binding Renumber.HasReport}" />
+                    </Grid>
+                </Grid>
+            </TabViewItem>
+
+            <!-- ======================= Final Folder tab ======================= -->
+            <TabViewItem Header="Final Folder">
+                <TabViewItem.IconSource>
+                    <FontIconSource Glyph="&#xE8B7;" />
+                </TabViewItem.IconSource>
+                <Grid Margin="12,6,12,12" RowSpacing="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Row 0: mapping workbook -->
+                    <Border Grid.Row="0" Padding="10,8" CornerRadius="10"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Column="0" Text="Mapping Excel" VerticalAlignment="Center" FontWeight="SemiBold" />
+                            <Button Grid.Column="1" Content="Browse…" Click="FinalMappingBrowseButton_Click" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="2" x:Name="FinalMappingPathTextBox"
+                                     PlaceholderText="Select IC_MANILA_Folder_Mapping.xlsx"
+                                     Text="{Binding FinalFolder.MappingPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     VerticalAlignment="Center" />
+                            <Button Grid.Column="3" Style="{StaticResource AccentButtonStyle}"
+                                    Command="{Binding FinalFolder.PreviewCommand}"
+                                    IsEnabled="{Binding FinalFolder.CanPreview}"
+                                    VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE721;" FontSize="13" />
+                                    <TextBlock Text="Preview" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
+                            <Button Grid.Column="4" Content="Cancel"
+                                    Command="{Binding FinalFolder.CancelCommand}"
+                                    Visibility="{Binding FinalFolder.IsBusy, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
+                                    VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Row 1: destination parent -->
+                    <Border Grid.Row="1" Padding="10,8" CornerRadius="10"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Destination parent" VerticalAlignment="Center" FontWeight="SemiBold" />
+                            <Button Grid.Column="1" Content="Browse…" Click="FinalDestinationBrowseButton_Click" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="2" x:Name="FinalDestinationPathTextBox"
+                                     PlaceholderText="FINAL FOLDER will be created inside this folder"
+                                     Text="{Binding FinalFolder.DestinationParentPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Row 2: options -->
+                    <Border Grid.Row="2" Padding="12,8" CornerRadius="8"
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal" Spacing="18" VerticalAlignment="Center">
+                            <ToggleSwitch IsOn="{Binding FinalFolder.CopyFiles, Mode=TwoWay}"
+                                          OnContent="Copy (safe)" OffContent="Move"
+                                          IsEnabled="{Binding FinalFolder.CanPreview}" />
+                            <CheckBox Content="Copy one duplicate, leave the rest"
+                                      IsChecked="{Binding FinalFolder.CopyOneDuplicate, Mode=TwoWay}"
+                                      IsEnabled="{Binding FinalFolder.CanPreview}" />
+                            <CheckBox Content="Include Review rows"
+                                      IsChecked="{Binding FinalFolder.IncludeReview, Mode=TwoWay}"
+                                      IsEnabled="{Binding FinalFolder.CanPreview}" />
+                            <CheckBox Content="Create all final folders"
+                                      IsChecked="{Binding FinalFolder.CreateAllFolders, Mode=TwoWay}"
+                                      IsEnabled="{Binding FinalFolder.CanPreview}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Row 3: messages -->
+                    <StackPanel Grid.Row="3" Spacing="4">
+                        <InfoBar Severity="Error" IsOpen="{Binding FinalFolder.HasError}"
+                                 Title="{Binding FinalFolder.ErrorMessage}" />
+                        <InfoBar Severity="Warning" IsOpen="{Binding FinalFolder.HasWarning}"
+                                 Title="{Binding FinalFolder.WarningMessage}" />
+                        <Border Padding="10,6" CornerRadius="6"
+                                Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                                Visibility="{Binding FinalFolder.HasFinalRoot, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE8B7;" FontSize="13" Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
+                                <TextBlock Text="{Binding FinalFolder.FinalRoot}" TextTrimming="CharacterEllipsis"
+                                           ToolTipService.ToolTip="{Binding FinalFolder.FinalRoot}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Row 4: progress/status -->
+                    <StackPanel Grid.Row="4" Spacing="4">
+                        <ProgressBar IsIndeterminate="True"
+                                     Visibility="{Binding FinalFolder.IsBusy, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}" />
+                        <TextBlock Text="{Binding FinalFolder.StatusText}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" />
+                    </StackPanel>
+
+                    <!-- Row 5: summary cards -->
+                    <Grid Grid.Row="5" ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Style="{StaticResource SummaryCardStyle}">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Mapping Rows" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="{Binding FinalFolder.MappingRowCountText}" FontSize="22" FontWeight="Bold" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource SummaryCardStyle}">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="PDFs Found" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="{Binding FinalFolder.PdfCountText}" FontSize="22" FontWeight="Bold" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Style="{StaticResource SummaryCardStyle}">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="To Transfer" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="{Binding FinalFolder.TransferCountText}" FontSize="22" FontWeight="Bold" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="3" Style="{StaticResource SummaryCardStyle}">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Skipped" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="{Binding FinalFolder.SkipCountText}" FontSize="22" FontWeight="Bold" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="4" Style="{StaticResource SummaryCardStyle}">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Missing / Errors" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="{Binding FinalFolder.MissingCountText}" FontSize="22" FontWeight="Bold" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="5" Style="{StaticResource SummaryCardStyle}">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Review Rows" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="{Binding FinalFolder.ReviewCountText}" FontSize="22" FontWeight="Bold" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Row 6: preview -->
+                    <Border Grid.Row="6" Padding="10" CornerRadius="10"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid RowSpacing="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="4,2,0,2">
+                                <FontIcon Glyph="&#xE8B7;" FontSize="15" Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
+                                <TextBlock Text="Mapping preview" FontWeight="SemiBold" FontSize="14" />
+                            </StackPanel>
+
+                            <TextBlock Grid.Row="1" Text="{Binding FinalFolder.PreviewNote}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12"
+                                       TextWrapping="Wrap" Margin="4,0,0,2" />
+
+                            <Border Grid.Row="2" Padding="8,6" CornerRadius="6"
+                                    Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" MinWidth="260" />
+                                        <ColumnDefinition Width="*" MinWidth="180" />
+                                        <ColumnDefinition Width="70" />
+                                        <ColumnDefinition Width="70" />
+                                        <ColumnDefinition Width="70" />
+                                        <ColumnDefinition Width="150" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Source Folder (Full Path)" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="1" Text="Target Final Folder" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="2" Text="PDFs" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Right" />
+                                    <TextBlock Grid.Column="3" Text="Transfer" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Right" />
+                                    <TextBlock Grid.Column="4" Text="Skip" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Right" />
+                                    <TextBlock Grid.Column="5" Text="Status" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                            </Border>
+
+                            <ListView Grid.Row="3" ItemsSource="{Binding FinalFolder.Rows}" SelectionMode="None">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="Padding" Value="4,2" />
+                                        <Setter Property="MinHeight" Value="0" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:FinalFolderRow">
+                                        <Grid Padding="4" ColumnSpacing="12" HorizontalAlignment="Stretch">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" MinWidth="260" />
+                                                <ColumnDefinition Width="*" MinWidth="180" />
+                                                <ColumnDefinition Width="70" />
+                                                <ColumnDefinition Width="70" />
+                                                <ColumnDefinition Width="70" />
+                                                <ColumnDefinition Width="150" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{x:Bind SourceFolder}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind SourceFolder}" />
+                                            <TextBlock Grid.Column="1" Text="{x:Bind TargetFolder}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind TargetFolder}" />
+                                            <TextBlock Grid.Column="2" Text="{x:Bind PdfCountText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="3" Text="{x:Bind TransferCountText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="4" Text="{x:Bind SkipCountText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="5" Text="{x:Bind Status, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind Notes, Mode=OneWay}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </Grid>
+                    </Border>
+
+                    <!-- Row 7: actions -->
+                    <Grid Grid.Row="7" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12"
+                                   Text="FINAL FOLDER is created inside the destination parent. Existing files are never overwritten."
+                                   TextWrapping="Wrap" />
+
+                        <Button Grid.Column="1" Style="{StaticResource AccentButtonStyle}"
+                                Click="FinalStartButton_Click"
+                                IsEnabled="{Binding FinalFolder.CanStart}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE8B7;" FontSize="13" />
+                                <TextBlock Text="{Binding FinalFolder.StartButtonText}" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Grid.Column="2" Content="Open FINAL FOLDER"
+                                Click="FinalOpenFolderButton_Click"
+                                IsEnabled="{Binding FinalFolder.HasFinalRoot}" />
+                        <Button Grid.Column="3" Content="Open report"
+                                Click="FinalOpenReportButton_Click"
+                                IsEnabled="{Binding FinalFolder.HasReport}" />
+                        <Button Grid.Column="4" Content="Undo last move"
+                                Click="FinalUndoButton_Click"
+                                IsEnabled="{Binding FinalFolder.CanUndo}" />
+                    </Grid>
+                </Grid>
+            </TabViewItem>
+
             <!-- ======================= Box Count tab ======================= -->
             <TabViewItem Header="Box Count">
                 <TabViewItem.IconSource>

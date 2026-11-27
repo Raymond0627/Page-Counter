@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.IO;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -301,6 +303,307 @@ public sealed partial class MainPage : Page
         if (file != null)
         {
             await _viewModel.Boxes.ExportToAsync(file.Path);
+        }
+    }
+
+    private async void CleanBrowseButton_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new FolderPicker();
+        picker.FileTypeFilter.Add("*");
+
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainAppWindow!);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+
+        var folder = await picker.PickSingleFolderAsync();
+        if (folder != null)
+        {
+            _viewModel.CleanNames.BrowseSelected(folder.Path);
+        }
+    }
+
+    private void CleanPathTextBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter
+            && _viewModel.CleanNames.ScanCommand.CanExecute(null))
+        {
+            _viewModel.CleanNames.ScanCommand.Execute(null);
+        }
+    }
+
+    private async void CleanRenameButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_viewModel.CleanNames.CanRename)
+        {
+            return;
+        }
+
+        var dialog = new ContentDialog
+        {
+            Title = "Rename PDF files",
+            Content = $"Apply the Clean Names rules to {_viewModel.CleanNames.ReadyCount:N0} PDF file(s) in " +
+                      $"\"{_viewModel.CleanNames.FolderPath}\"?" +
+                      Environment.NewLine + Environment.NewLine +
+                      "Only filenames change; PDF contents are not modified. You can undo this afterwards.",
+            PrimaryButtonText = "Rename",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await _viewModel.CleanNames.RenameCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async void CleanUndoButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_viewModel.CleanNames.CanUndo)
+        {
+            return;
+        }
+
+        var dialog = new ContentDialog
+        {
+            Title = "Undo last rename",
+            Content = "Restore the files changed by the last Clean Names run for this folder?" +
+                      Environment.NewLine + Environment.NewLine +
+                      "Files whose original name is occupied will be left in place and reported.",
+            PrimaryButtonText = "Undo",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await _viewModel.CleanNames.UndoCommand.ExecuteAsync(null);
+        }
+    }
+
+    private void CleanOpenReportButton_Click(object sender, RoutedEventArgs e)
+    {
+        var folder = _viewModel.CleanNames.ReportFolderPath;
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+        {
+            return;
+        }
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = folder,
+            UseShellExecute = true,
+        });
+    }
+
+    private async void RenumberBrowseButton_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new FolderPicker();
+        picker.FileTypeFilter.Add("*");
+
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainAppWindow!);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+
+        var folder = await picker.PickSingleFolderAsync();
+        if (folder != null)
+        {
+            _viewModel.Renumber.BrowseSelected(folder.Path);
+        }
+    }
+
+    private void RenumberPathTextBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter
+            && _viewModel.Renumber.ScanCommand.CanExecute(null))
+        {
+            _viewModel.Renumber.ScanCommand.Execute(null);
+        }
+    }
+
+    private async void RenumberButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_viewModel.Renumber.CanRename)
+        {
+            return;
+        }
+
+        var dialog = new ContentDialog
+        {
+            Title = "Renumber PDF files",
+            Content = $"Apply unique document counts to {_viewModel.Renumber.ReadyCount:N0} PDF file(s) in " +
+                      $"\"{_viewModel.Renumber.FolderPath}\"?" +
+                      Environment.NewLine + Environment.NewLine +
+                      "Existing unique counts are kept. Only colliding counts are renumbered. " +
+                      "Exact duplicates are skipped and left in place. You can undo this afterwards.",
+            PrimaryButtonText = "Renumber",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await _viewModel.Renumber.RenameCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async void RenumberUndoButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_viewModel.Renumber.CanUndo)
+        {
+            return;
+        }
+
+        var dialog = new ContentDialog
+        {
+            Title = "Undo last renumber",
+            Content = "Restore the files changed by the last Renumber run for this folder?" +
+                      Environment.NewLine + Environment.NewLine +
+                      "Files whose original name is occupied will be left in place and reported.",
+            PrimaryButtonText = "Undo",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await _viewModel.Renumber.UndoCommand.ExecuteAsync(null);
+        }
+    }
+
+    private void RenumberOpenReportButton_Click(object sender, RoutedEventArgs e)
+    {
+        var folder = _viewModel.Renumber.ReportFolderPath;
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+        {
+            return;
+        }
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = folder,
+            UseShellExecute = true,
+        });
+    }
+
+    private async void FinalMappingBrowseButton_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new FileOpenPicker();
+        picker.SuggestedStartLocation = PickerLocationId.Downloads;
+        picker.FileTypeFilter.Add(".xlsx");
+
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainAppWindow!);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+
+        var file = await picker.PickSingleFileAsync();
+        if (file != null)
+        {
+            _viewModel.FinalFolder.BrowseMapping(file.Path);
+        }
+    }
+
+    private async void FinalDestinationBrowseButton_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new FolderPicker();
+        picker.FileTypeFilter.Add("*");
+
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainAppWindow!);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+
+        var folder = await picker.PickSingleFolderAsync();
+        if (folder != null)
+        {
+            _viewModel.FinalFolder.BrowseDestination(folder.Path);
+        }
+    }
+
+    private async void FinalStartButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_viewModel.FinalFolder.CanStart)
+        {
+            return;
+        }
+
+        var copyMode = _viewModel.FinalFolder.CopyFiles;
+        var dialog = new ContentDialog
+        {
+            Title = copyMode ? "Copy to FINAL FOLDER" : "Move to FINAL FOLDER",
+            Content =
+                $"{(copyMode ? "Copy" : "Move")} {_viewModel.FinalFolder.TransferCount:N0} PDF file(s) " +
+                $"({_viewModel.FinalFolder.TransferSizeText}) into:" +
+                Environment.NewLine + _viewModel.FinalFolder.FinalRoot +
+                Environment.NewLine + Environment.NewLine +
+                "Duplicates and existing target files will not be overwritten. " +
+                (_viewModel.FinalFolder.CopyOneDuplicate
+                    ? "One copy of each duplicate name will be transferred; the rest stay in source."
+                    : "All duplicate target names will be skipped.") +
+                Environment.NewLine + Environment.NewLine +
+                (copyMode ? "Source files remain untouched." : "Source files will be removed after verified transfer."),
+            PrimaryButtonText = copyMode ? "Copy" : "Move",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await _viewModel.FinalFolder.RunCommand.ExecuteAsync(null);
+        }
+    }
+
+    private void FinalOpenFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        var folder = _viewModel.FinalFolder.FinalRoot;
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+        {
+            return;
+        }
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = folder,
+            UseShellExecute = true,
+        });
+    }
+
+    private void FinalOpenReportButton_Click(object sender, RoutedEventArgs e)
+    {
+        var folder = _viewModel.FinalFolder.ReportFolderPath;
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+        {
+            return;
+        }
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = folder,
+            UseShellExecute = true,
+        });
+    }
+
+    private async void FinalUndoButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_viewModel.FinalFolder.CanUndo)
+        {
+            return;
+        }
+
+        var dialog = new ContentDialog
+        {
+            Title = "Undo last move",
+            Content = "Move the files from the last Final Folder run back to their original source folders?" +
+                      Environment.NewLine + Environment.NewLine +
+                      "Files whose original path is occupied will be left in place and reported.",
+            PrimaryButtonText = "Undo",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await _viewModel.FinalFolder.UndoCommand.ExecuteAsync(null);
         }
     }
 
