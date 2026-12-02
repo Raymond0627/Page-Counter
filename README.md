@@ -47,3 +47,88 @@ The **Renumber** tab scans a folder tree and makes document counts unique:
   backup copies and skips the extra copies.
 - Enable **Verify content (slow)** to compare sampled file content instead.
 - Renames happen in place, with preview, CSV report, and undo.
+
+## No-PDF Folders
+
+The **No-PDF Folders** tab finds leftover folders that contain no PDFs:
+
+- A folder is listed only when its whole subtree — every subfolder and every
+  `.zip` archive — contains no PDF.
+- Nested no-PDF folders collapse into the highest parent, so each branch is
+  listed once.
+- The preview shows how many subfolders, non-PDF files and bytes would be
+  removed.
+- Deleting is permanent and the PDF check runs again immediately before each
+  folder is removed; a folder that gained a PDF is left in place.
+- Unreadable folders, unreadable archives and reparse points are protected and
+  never suggested for deletion.
+
+## ECMS Drive
+
+The **ECMS Drive** tab uploads PDFs and whole folders to the ECMS DMS and keeps
+a durable record of what succeeded, failed or was skipped.
+
+- Drag PDFs or a whole folder onto the right-hand drop area. The dropped folder
+  name and its subfolder structure are recreated under the selected ECMS folder.
+- The remote cabinet tree is loaded from the cabinets configured in
+  **Settings → ECMS connection settings**.
+- Folders are created automatically, and `Folder already exists` is treated as
+  success.
+- Each upload is verified by listing the ECMS folder afterwards. The row shows
+  **Verified** only when the file is actually visible in ECMS.
+- The local ledger is stored at
+  `%LOCALAPPDATA%\LumeedPcount\ecms-uploads\uploads.db`. Re-dropping the same
+  folder skips files that were already verified, retries failed/interrupted
+  files, and flags files that changed since they were uploaded.
+- A file that already exists in ECMS but is missing from the ledger is reported
+  as **Already in ECMS** rather than uploaded twice.
+- Every run writes a CSV report under
+  `%LOCALAPPDATA%\LumeedPcount\ecms-uploads\runs\<timestamp>\report.csv`.
+- The tab can import ECMS exception/remarks reports from Downloads (or a
+  configured folder). New reports are picked up automatically after a run and
+  can also be checked manually. Rows are matched by ECMS folder + filename and
+  conflicts between a verified upload and the ECMS report are flagged.
+
+### ECMS configuration
+
+Open **Settings → ECMS connection settings** or the **Settings** button inside
+the ECMS Drive tab. The dialog stores:
+
+- ECMS base URL, API key, service name, password and client ID
+- ECMS user name used in the audit trail
+- Comma-separated cabinets (ECMS has no cabinet-list API)
+- Parallel uploads, file-size limit and request/upload timeouts
+- Verification, folder-preservation, auto-start and report-import options
+- The folder where ECMS writes exception/remarks CSV files
+
+API key, service password and client ID are encrypted with Windows DPAPI for the
+current Windows user. They are never written into the source tree, the ledger or
+the CSV report.
+
+### Token presets
+
+The settings dialog has a **Credential preset** selector and an explicit
+**Token type** selector:
+
+- **24-hour token** uses `/TokenApi/generateTokenTwentyFourHours` and is
+  recommended for folder batches.
+- **60-second token** uses `/TokenApi/genrateToken`. It is useful for testing
+  only; large batches may refresh the token repeatedly.
+
+Presets are stored locally at
+`%LOCALAPPDATA%\LumeedPcount\ecms-presets.json` with DPAPI-protected credentials.
+They are not part of the source tree or installer, so they can be removed or
+replaced without rebuilding the app.
+
+### ECMS ledger states
+
+| State | Meaning |
+|---|---|
+| Queued / Uploading / Verifying | In progress |
+| Uploaded | ECMS accepted the upload; verification has not run yet |
+| Verified | Present in the ECMS folder listing |
+| Skipped | Already verified in a previous run |
+| Already in ECMS | A file with that name already exists in the destination folder |
+| Modified | The local PDF changed after it was uploaded; the ECMS copy is left alone |
+| Failed | ECMS rejected the upload or the network failed; Retry failed re-queues it |
+| Interrupted | The app closed while the file was in flight; re-drop or History → Retry |

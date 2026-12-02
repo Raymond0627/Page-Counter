@@ -8,6 +8,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="using:PdfPageCounter.Core.Models"
     xmlns:vm="using:PdfPageCounter_App.ViewModels"
+    xmlns:controls="using:PdfPageCounter_App.Controls"
     mc:Ignorable="d">
 
     <Page.Resources>
@@ -1668,6 +1669,308 @@
                 </Grid>
             </TabViewItem>
 
+            <!-- ======================= No-PDF Folders tab ======================= -->
+            <TabViewItem Header="No-PDF Folders">
+                <TabViewItem.IconSource>
+                    <FontIconSource Glyph="&#xE74D;" />
+                </TabViewItem.IconSource>
+                <Grid Margin="12,6,12,12" RowSpacing="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Row 0: folder path + scan -->
+                    <Border Grid.Row="0" Padding="10,8" CornerRadius="10"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Button Grid.Column="0" Content="Browse Local…" Click="NoPdfBrowseButton_Click" VerticalAlignment="Center" />
+
+                            <TextBox Grid.Column="1" PlaceholderText="Enter folder path or \\server\share\folder"
+                                     Text="{Binding NoPdf.FolderPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     KeyDown="NoPdfPathTextBox_KeyDown"
+                                     VerticalAlignment="Center" />
+
+                            <Button Grid.Column="2" Style="{StaticResource AccentButtonStyle}"
+                                    Command="{Binding NoPdf.ScanCommand}"
+                                    IsEnabled="{Binding NoPdf.CanScan}"
+                                    VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE721;" FontSize="13" />
+                                    <TextBlock Text="Scan" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Grid.Column="3" Content="Cancel"
+                                    Command="{Binding NoPdf.CancelCommand}"
+                                    Visibility="{Binding NoPdf.IsBusy, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
+                                    VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Row 1: error banner -->
+                    <InfoBar Grid.Row="1" Severity="Error" IsOpen="{Binding NoPdf.HasError}"
+                             Title="{Binding NoPdf.ErrorMessage}" />
+
+                    <!-- Row 2: explanation -->
+                    <Border Grid.Row="2" Padding="12,8" CornerRadius="8"
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid ColumnSpacing="8" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Grid.Column="0" Glyph="&#xE74D;" FontSize="14"
+                                      Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                            <TextBlock Grid.Column="1" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       Text="A folder is listed only when there is no PDF anywhere inside it — including every subfolder and any PDF stored inside a .zip file. Nested folders are collapsed into their highest parent, so each branch is listed once. Deleting also permanently removes any non-PDF files and subfolders inside." />
+                        </Grid>
+                    </Border>
+
+                    <!-- Row 3: progress + status -->
+                    <StackPanel Grid.Row="3" Spacing="4">
+                        <ProgressBar IsIndeterminate="True"
+                                     Visibility="{Binding NoPdf.IsBusy, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
+                                     Maximum="100" />
+                        <TextBlock Text="{Binding NoPdf.StatusText}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <!-- Row 4: summary cards -->
+                    <Grid Grid.Row="4" ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#EBF3FC">
+                                    <FontIcon Glyph="&#xE721;" FontSize="20" Foreground="#2B78E4" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="Folders Scanned" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding NoPdf.ScannedFolderCountText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="1" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#FDE8E8">
+                                    <FontIcon Glyph="&#xE74D;" FontSize="20" Foreground="#C42B1C" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="No-PDF Folders" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding NoPdf.FolderCountText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="2" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#F3E8FD">
+                                    <FontIcon Glyph="&#xE8B7;" FontSize="20" Foreground="#7A3E9D" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="Subfolders Inside" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding NoPdf.SubfolderCountText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="3" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#FEF3C7">
+                                    <FontIcon Glyph="&#xE8A5;" FontSize="20" Foreground="#D97706" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="Non-PDF Files" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding NoPdf.FileCountText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="4" Style="{StaticResource SummaryCardStyle}">
+                            <Grid ColumnSpacing="12" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="42" Height="42" CornerRadius="10" Background="#E6F4EA">
+                                    <FontIcon Glyph="&#xE7C3;" FontSize="20" Foreground="#107C10" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="Total Size" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding NoPdf.TotalSizeText}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- Row 5: preview table -->
+                    <Border Grid.Row="5" Padding="10" CornerRadius="10"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid RowSpacing="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0" ColumnSpacing="8" Margin="4,2,0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Grid.Column="0" Glyph="&#xE8B7;" FontSize="15" Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
+                                <TextBlock Grid.Column="1" Text="Folders with no PDF files" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="Double-click a row to open it in Explorer"
+                                           FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Grid>
+
+                            <Border Grid.Row="1" Padding="8,6" CornerRadius="6"
+                                    Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" MinWidth="150" />
+                                        <ColumnDefinition Width="*" MinWidth="180" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="80" />
+                                        <ColumnDefinition Width="100" />
+                                        <ColumnDefinition Width="180" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Folder" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="1" Text="Location" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="2" Text="Subfolders" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Right" />
+                                    <TextBlock Grid.Column="3" Text="Files" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Right" />
+                                    <TextBlock Grid.Column="4" Text="Size" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Right" />
+                                    <TextBlock Grid.Column="5" Text="Status" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                            </Border>
+
+                            <ListView x:Name="NoPdfList" Grid.Row="2" ItemsSource="{Binding NoPdf.Rows}"
+                                      SelectionMode="Single" DoubleTapped="NoPdfList_DoubleTapped">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="Padding" Value="4,2" />
+                                        <Setter Property="MinHeight" Value="0" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:NoPdfFolderRow">
+                                        <Grid Padding="4" ColumnSpacing="12" HorizontalAlignment="Stretch">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" MinWidth="150" />
+                                                <ColumnDefinition Width="*" MinWidth="180" />
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="80" />
+                                                <ColumnDefinition Width="100" />
+                                                <ColumnDefinition Width="180" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE8B7;" FontSize="15"
+                                                          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                          VerticalAlignment="Center" />
+                                                <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind FullPath}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{x:Bind Location}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind FullPath}" />
+                                            <TextBlock Grid.Column="2" Text="{x:Bind SubfolderCountText}" HorizontalAlignment="Right"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="3" Text="{x:Bind FileCountText}" HorizontalAlignment="Right"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="4" Text="{x:Bind SizeText}" HorizontalAlignment="Right"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="5" Text="{x:Bind Status, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" ToolTipService.ToolTip="{x:Bind Status, Mode=OneWay}"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </Grid>
+                    </Border>
+
+                    <!-- Row 6: actions -->
+                    <Grid Grid.Row="6" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12"
+                                   Text="Deleting is permanent and cannot be undone. The PDF check runs again right before each folder is removed."
+                                   TextWrapping="Wrap" />
+
+                        <Button Grid.Column="1" Click="NoPdfDeleteButton_Click"
+                                IsEnabled="{Binding NoPdf.CanDelete}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE74D;" FontSize="13" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                                <TextBlock Text="Delete listed folders" FontWeight="SemiBold"
+                                           Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Grid>
+            </TabViewItem>
+
+            <!-- ======================= ECMS Drive tab ======================= -->
+            <TabViewItem Header="ECMS Drive">
+                <TabViewItem.IconSource>
+                    <FontIconSource Glyph="&#xE898;" />
+                </TabViewItem.IconSource>
+                <controls:EcmsDriveView DataContext="{Binding EcmsDrive}" Margin="12,6,12,12" />
+            </TabViewItem>
+
             <!-- ======================= Settings tab ======================= -->
             <TabViewItem Header="Settings">
                 <TabViewItem.IconSource>
@@ -1728,6 +2031,15 @@
                                         IsEnabled="{Binding CanRevert}"
                                         Click="RevertIsolationButton_Click" />
                             </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="ECMS Drive" Style="{StaticResource SettingsSectionHeaderStyle}" />
+                            <TextBlock Text="Configure the ECMS API credentials, cabinets, upload limits and ECMS report folder. Credentials are stored with Windows DPAPI for the current user."
+                                       TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <Button Content="ECMS connection settings…" Click="EcmsSettingsButton_Click"
+                                    IsEnabled="{Binding EcmsDrive.CanChangeSettings}" />
                         </StackPanel>
 
                     </StackPanel>

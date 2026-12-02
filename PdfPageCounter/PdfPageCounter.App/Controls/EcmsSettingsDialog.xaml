@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="PdfPageCounter_App.Controls.EcmsSettingsDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Title="ECMS Connection"
+    PrimaryButtonText="Save"
+    SecondaryButtonText="Test connection"
+    CloseButtonText="Cancel"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnPrimaryButtonClick"
+    SecondaryButtonClick="OnSecondaryButtonClick">
+
+    <ScrollViewer MaxHeight="620" MinWidth="560">
+        <StackPanel Spacing="14" Padding="0,4,8,0">
+            <TextBlock TextWrapping="Wrap"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Text="Credentials are encrypted with Windows DPAPI for this user. They are never written to the source tree or the upload ledger." />
+
+            <InfoBar x:Name="ResultBar" IsOpen="False" IsClosable="True" />
+
+            <StackPanel Spacing="4">
+                <TextBlock Text="Credential preset" FontSize="12"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <ComboBox x:Name="PresetBox" HorizontalAlignment="Stretch"
+                          SelectionChanged="PresetBox_SelectionChanged" />
+                <TextBlock Text="Presets are stored locally on this PC; secret fields are encrypted with Windows DPAPI."
+                           FontSize="11" TextWrapping="Wrap"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+
+            <ComboBox x:Name="TokenModeBox" Header="Token type" HorizontalAlignment="Stretch"
+                      SelectionChanged="TokenModeBox_SelectionChanged">
+                <ComboBoxItem Content="24-hour token (recommended for batches)" Tag="24" />
+                <ComboBoxItem Content="60-second token (testing only)" Tag="60" />
+            </ComboBox>
+            <TextBlock x:Name="TokenHint" FontSize="11" TextWrapping="Wrap"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+            <TextBox x:Name="BaseUrlBox" Header="ECMS base URL" PlaceholderText="https://ecmsuat.insurance.gov.ph" />
+            <PasswordBox x:Name="ApiKeyBox" Header="API key" />
+            <TextBox x:Name="ServiceNameBox" Header="Service name" />
+            <PasswordBox x:Name="PasswordBox" Header="Service password" />
+            <TextBox x:Name="ClientIdBox" Header="Client ID" />
+            <TextBox x:Name="UserBox" Header="ECMS user (audit trail)" PlaceholderText="Infosystem" />
+            <TextBox x:Name="CabinetsBox" Header="Cabinets (comma-separated)"
+                     PlaceholderText="IC MANILA, Records"
+                     TextWrapping="Wrap" />
+
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <NumberBox x:Name="ConcurrencyBox" Grid.Column="0"
+                           Header="Parallel uploads" Minimum="1" Maximum="8"
+                           SmallChange="1" LargeChange="1" SpinButtonPlacementMode="Compact" />
+                <NumberBox x:Name="MaxFileBox" Grid.Column="1"
+                           Header="Max file size (MB)" Minimum="1" Maximum="4096"
+                           SmallChange="10" LargeChange="50" SpinButtonPlacementMode="Compact" />
+            </Grid>
+
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <NumberBox x:Name="RequestTimeoutBox" Grid.Column="0"
+                           Header="Request timeout (seconds)" Minimum="10" Maximum="600"
+                           SmallChange="10" LargeChange="30" SpinButtonPlacementMode="Compact" />
+                <NumberBox x:Name="UploadTimeoutBox" Grid.Column="1"
+                           Header="Upload timeout (seconds)" Minimum="30" Maximum="3600"
+                           SmallChange="30" LargeChange="60" SpinButtonPlacementMode="Compact" />
+            </Grid>
+
+            <ToggleSwitch x:Name="VerifyToggle" Header="Verify uploads against ECMS"
+                          OnContent="List the folder after upload" OffContent="Trust the upload response" />
+            <ToggleSwitch x:Name="PreserveToggle" Header="Preserve dropped folder name"
+                          OnContent="Create the dropped folder under the destination" OffContent="Upload into the destination directly" />
+            <ToggleSwitch x:Name="AutoStartToggle" Header="Auto-start upload after a drop"
+                          OnContent="Start as soon as files are scanned" OffContent="Wait for the Upload button" />
+            <ToggleSwitch x:Name="AutoImportToggle" Header="Auto-import ECMS report CSVs"
+                          OnContent="Check the report folder after each run" OffContent="Manual import only" />
+
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="ReportFolderBox" Grid.Column="0"
+                         Header="ECMS exception/remarks CSV folder"
+                         PlaceholderText="%USERPROFILE%\Downloads" />
+                <Button Grid.Column="1" Content="Browse…" VerticalAlignment="Bottom"
+                        Click="BrowseReportFolder_Click" />
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

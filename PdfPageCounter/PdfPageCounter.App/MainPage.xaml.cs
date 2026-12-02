@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using PdfPageCounter.Core.Models;
+using PdfPageCounter_App.Controls;
 using PdfPageCounter_App.Services;
 using PdfPageCounter_App.ViewModels;
 using Windows.Storage.Pickers;
@@ -665,5 +666,86 @@ public sealed partial class MainPage : Page
         }
 
         await _viewModel.Unzip.RunUnzipCommand.ExecuteAsync(null);
+    }
+
+    private async void NoPdfBrowseButton_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new FolderPicker();
+        picker.FileTypeFilter.Add("*");
+
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainAppWindow!);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+
+        var folder = await picker.PickSingleFolderAsync();
+        if (folder != null)
+        {
+            _viewModel.NoPdf.BrowseSelected(folder.Path);
+        }
+    }
+
+    private void NoPdfPathTextBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter
+            && _viewModel.NoPdf.ScanCommand.CanExecute(null))
+        {
+            _viewModel.NoPdf.ScanCommand.Execute(null);
+        }
+    }
+
+    private async void NoPdfDeleteButton_Click(object sender, RoutedEventArgs e)
+    {
+        var vm = _viewModel.NoPdf;
+        if (!vm.CanDelete || vm.FolderCount <= 0)
+        {
+            return;
+        }
+
+        var dialog = new ContentDialog
+        {
+            Title = "Delete folders without PDFs",
+            Content =
+                $"Permanently delete {vm.FolderCount:N0} folder(s)?" +
+                Environment.NewLine + Environment.NewLine +
+                $"This also removes {vm.SubfolderCount:N0} subfolder(s) and " +
+                $"{vm.FileCount:N0} non-PDF file(s) ({vm.TotalSizeText}) inside them." +
+                Environment.NewLine + Environment.NewLine +
+                "No PDF files are inside these folders now. This action cannot be undone.",
+            PrimaryButtonText = "Delete",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await vm.DeleteCommand.ExecuteAsync(null);
+        }
+    }
+
+    private void NoPdfList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (sender is ListView { SelectedItem: NoPdfFolderRow row }
+            && Directory.Exists(row.FullPath))
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = row.FullPath,
+                UseShellExecute = true,
+            });
+        }
+    }
+
+    private async void EcmsSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new EcmsSettingsDialog
+        {
+            XamlRoot = XamlRoot,
+        };
+
+        var result = await dialog.ShowAsync();
+        if (result == ContentDialogResult.Primary)
+        {
+            await _viewModel.EcmsDrive.ReloadSettingsAndConnectAsync();
+        }
     }
 }

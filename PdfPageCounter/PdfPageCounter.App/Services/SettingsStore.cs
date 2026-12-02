@@ -33,6 +33,50 @@ public sealed class AppSettings
 
     /// <summary>Re-scan the same root automatically after isolating or reverting.</summary>
     public bool AutoRescanAfterIsolate { get; set; } = true;
+
+    // ---------------- ECMS Drive ----------------
+
+    /// <summary>Base URL of the ECMS server (for example the UAT instance).</summary>
+    public string EcmsBaseUrl { get; set; } = "https://ecmsuat.insurance.gov.ph";
+
+    /// <summary>User recorded in the ECMS audit trail.</summary>
+    public string EcmsUser { get; set; } = "Infosystem";
+
+    /// <summary>Comma-separated cabinets shown at the root of the remote tree.</summary>
+    public string EcmsCabinets { get; set; } = "IC MANILA, Records";
+
+    /// <summary>Parallel uploads (1-8).</summary>
+    public int EcmsConcurrency { get; set; } = 3;
+
+    /// <summary>Per-file size limit for uploads.</summary>
+    public int EcmsMaxFileMb { get; set; } = 50;
+
+    public int EcmsRequestTimeoutSeconds { get; set; } = 120;
+
+    public int EcmsUploadTimeoutSeconds { get; set; } = 300;
+
+    /// <summary>True = API 2 (24-hour token); false = API 1 (60-second token).</summary>
+    public bool EcmsUse24HourToken { get; set; } = true;
+
+    /// <summary>List the ECMS folder after upload to confirm the file landed.</summary>
+    public bool EcmsVerifyAfterUpload { get; set; } = true;
+
+    /// <summary>Keep the dropped folder's own name under the selected destination.</summary>
+    public bool EcmsPreserveDroppedFolderName { get; set; } = true;
+
+    /// <summary>Start uploading as soon as a drop has been scanned and planned.</summary>
+    public bool EcmsAutoStartUpload { get; set; } = true;
+
+    /// <summary>Folder where ECMS writes exception/remarks CSV reports.</summary>
+    public string EcmsReportFolder { get; set; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        "Downloads");
+
+    /// <summary>Watch <see cref="EcmsReportFolder"/> for new ECMS reports.</summary>
+    public bool EcmsAutoImportReports { get; set; } = true;
+
+    /// <summary>DPAPI-protected JSON containing the ECMS API key and password.</summary>
+    public string EcmsCredentialsCipher { get; set; } = string.Empty;
 }
 
 /// <summary>
@@ -44,7 +88,7 @@ public sealed class AppSettings
 public sealed class SettingsStore
 {
     /// <summary>Current settings schema version. Bump when a migration is added.</summary>
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 3;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -114,9 +158,58 @@ public sealed class SettingsStore
                 return;
             }
 
-            settings.ShowDuplicateCount = true;
-            settings.ShowUniquePageCount = true;
-            settings.ShowDuplicatePages = true;
+            if (settings.SettingsVersion < 1)
+            {
+                settings.ShowDuplicateCount = true;
+                settings.ShowUniquePageCount = true;
+                settings.ShowDuplicatePages = true;
+            }
+
+            // Schema 2 added the ECMS Drive settings. Property initialisers
+            // already supply sensible defaults for a fresh install; these
+            // guards repair any blank values written by an interrupted save.
+            if (string.IsNullOrWhiteSpace(settings.EcmsBaseUrl))
+            {
+                settings.EcmsBaseUrl = "https://ecmsuat.insurance.gov.ph";
+            }
+
+            if (string.IsNullOrWhiteSpace(settings.EcmsUser))
+            {
+                settings.EcmsUser = "Infosystem";
+            }
+
+            if (string.IsNullOrWhiteSpace(settings.EcmsCabinets))
+            {
+                settings.EcmsCabinets = "IC MANILA, Records";
+            }
+
+            if (settings.EcmsConcurrency is < 1 or > 8)
+            {
+                settings.EcmsConcurrency = 3;
+            }
+
+            if (settings.EcmsMaxFileMb <= 0)
+            {
+                settings.EcmsMaxFileMb = 50;
+            }
+
+            if (settings.EcmsRequestTimeoutSeconds <= 0)
+            {
+                settings.EcmsRequestTimeoutSeconds = 120;
+            }
+
+            if (settings.EcmsUploadTimeoutSeconds <= 0)
+            {
+                settings.EcmsUploadTimeoutSeconds = 300;
+            }
+
+            if (string.IsNullOrWhiteSpace(settings.EcmsReportFolder))
+            {
+                settings.EcmsReportFolder = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                    "Downloads");
+            }
+
             settings.SettingsVersion = CurrentVersion;
             Save(settings);
         }

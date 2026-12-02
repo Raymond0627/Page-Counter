@@ -51,6 +51,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     public FinalFolderViewModel FinalFolder { get; }
 
+    public NoPdfFoldersViewModel NoPdf { get; }
+
+    public EcmsDriveViewModel EcmsDrive { get; }
+
     public ObservableCollection<FolderNodeViewModel> TreeRoots { get; } = new();
 
     public ObservableCollection<PdfFileRecord> SelectedFolderFiles { get; } = new();
@@ -96,6 +100,8 @@ public sealed partial class MainViewModel : ObservableObject
         CleanNames = new CleanNamesViewModel(dispatcher);
         Renumber = new DocCountViewModel(dispatcher);
         FinalFolder = new FinalFolderViewModel(dispatcher);
+        NoPdf = new NoPdfFoldersViewModel(dispatcher);
+        EcmsDrive = new EcmsDriveViewModel(dispatcher);
 
         _scanner.Progress += OnScanProgress;
         _scanner.FileProcessed += OnFileProcessed;
