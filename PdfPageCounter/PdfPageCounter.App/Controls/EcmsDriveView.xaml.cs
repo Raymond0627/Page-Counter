@@ -347,4 +347,82 @@ public sealed partial class EcmsDriveView : UserControl
     {
         ViewModel?.DismissWarnings();
     }
+
+    private async void NewFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null)
+        {
+            return;
+        }
+
+        var nameBox = new TextBox
+        {
+            PlaceholderText = "Folder name",
+            Header = "New folder name",
+            Text = string.Empty,
+        };
+
+        var dialog = new ContentDialog
+        {
+            Title = "New ECMS folder",
+            Content = nameBox,
+            PrimaryButtonText = "Create",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot,
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await ViewModel.CreateFolderAsync(nameBox.Text);
+        }
+    }
+
+    private async void DeleteSelectedDocumentsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null || ViewModel.SelectedDocumentCount <= 0)
+        {
+            return;
+        }
+
+        var warning = new TextBlock
+        {
+            Text =
+                $"Delete {ViewModel.SelectedDocumentCount:N0} document(s) from:" +
+                Environment.NewLine + Environment.NewLine +
+                ViewModel.DestinationPath +
+                Environment.NewLine + Environment.NewLine +
+                "The ECMS delete API moves them to the DMS trash. This cannot be undone from this app.",
+            TextWrapping = TextWrapping.Wrap,
+        };
+        var confirmBox = new TextBox
+        {
+            Header = "Type DELETE to confirm",
+            PlaceholderText = "DELETE",
+        };
+        var panel = new StackPanel { Spacing = 10 };
+        panel.Children.Add(warning);
+        panel.Children.Add(confirmBox);
+
+        var dialog = new ContentDialog
+        {
+            Title = "Delete documents",
+            Content = panel,
+            PrimaryButtonText = "Delete",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            IsPrimaryButtonEnabled = false,
+            XamlRoot = XamlRoot,
+        };
+        confirmBox.TextChanged += (_, _) =>
+        {
+            dialog.IsPrimaryButtonEnabled = string.Equals(
+                confirmBox.Text.Trim(), "DELETE", StringComparison.Ordinal);
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await ViewModel.DeleteSelectedDocumentsAsync();
+        }
+    }
 }

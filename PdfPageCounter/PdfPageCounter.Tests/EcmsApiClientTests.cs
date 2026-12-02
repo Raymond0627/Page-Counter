@@ -113,6 +113,31 @@ public sealed class EcmsApiClientTests : IDisposable
     }
 
     [Fact]
+    public async Task DeleteDocument_ParsesSuccessAndSendsUser()
+    {
+        string? deleteUri = null;
+        var handler = new FakeHandler(request =>
+        {
+            if (IsTokenRequest(request))
+            {
+                return Json("[{\"token\":\"T1\",\"expires_in\":86400,\"status\":\"Success\"}]");
+            }
+
+            deleteUri = request.RequestUri?.AbsoluteUri;
+            return Json("{\"status\":\"Success\",\"message\":\"File deleted successfully\"}");
+        });
+
+        using var client = CreateClient(handler);
+        var result = await client.DeleteDocumentAsync("Records / Division", "A.pdf");
+
+        Assert.True(result.Success);
+        Assert.Contains("File deleted", result.Message);
+        Assert.NotNull(deleteUri);
+        Assert.Contains("DeleteApi/document", deleteUri, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("user_name", Uri.UnescapeDataString(deleteUri!));
+    }
+
+    [Fact]
     public async Task TokenEndpoint_FollowsConfiguredLifetime()
     {
         string? requestedPath = null;

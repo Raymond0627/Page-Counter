@@ -259,6 +259,74 @@ public sealed class EcmsApiClient : IDisposable
     // Upload
     // --------------------------------------------------------------------
 
+    public async Task<EcmsDeleteResult> DeleteDocumentAsync(
+        string folderPath,
+        string fileName,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedFolder = EcmsPath.Normalize(folderPath);
+        if (normalizedFolder.Length == 0 || string.IsNullOrWhiteSpace(fileName))
+        {
+            return new EcmsDeleteResult
+            {
+                Success = false,
+                Reason = "A folder path and filename are required.",
+            };
+        }
+
+        var token = await GetTokenAsync(cancellationToken).ConfigureAwait(false);
+        var response = await SendDeleteAsync(
+            token, normalizedFolder, fileName, cancellationToken).ConfigureAwait(false);
+
+        if (!response.Success && IsTokenError(response.Reason))
+        {
+            InvalidateToken();
+            token = await GetTokenAsync(cancellationToken).ConfigureAwait(false);
+            response = await SendDeleteAsync(
+                token, normalizedFolder, fileName, cancellationToken).ConfigureAwait(false);
+        }
+
+        return response;
+    }
+
+    private async Task<EcmsDeleteResult> SendDeleteAsync(
+        string token,
+        string folderPath,
+        string fileName,
+        CancellationToken cancellationToken)
+    {
+        var parameters = JsonSerializer.Serialize(new
+        {
+            token,
+            path = folderPath,
+            file = fileName,
+            user_name = Options.User,
+        });
+
+        var url = BuildUrl("/DeleteApi/document") + "?params=" + Uri.EscapeDataString(parameters);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        var raw = await SendRawAsync(
+            request,
+            TimeSpan.FromSeconds(Options.RequestTimeoutSeconds),
+            cancellationToken).ConfigureAwait(false);
+
+        if (!LooksLikeJson(raw))
+        {
+            throw new EcmsApiException(
+                $"ECMS returned a non-JSON response while deleting {fileName}: {Snippet(raw)}");
+        }
+
+        var root = ParseJson(raw, "delete");
+        var row = PickRow(root);
+        return new EcmsDeleteResult
+        {
+            Success = IsSuccess(row),
+            Message = GetString(row, "message"),
+            Reason = GetReason(row),
+            RawResponse = Snippet(raw, 4000),
+        };
+    }
+
     public async Task<EcmsUploadResponse> UploadAsync(
         string folderPath,
         string filePath,

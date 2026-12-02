@@ -327,6 +327,43 @@ public sealed class EcmsUploadLedger
             command.ExecuteNonQuery();
         }, cancellationToken);
 
+    /// <summary>
+    /// Marks the latest ledger entry for a document as removed in ECMS after a
+    /// successful API 9 delete. A future drop will then retry it instead of
+    /// treating the deleted file as still uploaded.
+    /// </summary>
+    public Task MarkDeletedAsync(
+        string ecmsFolder,
+        string fileName,
+        CancellationToken cancellationToken = default)
+        => Task.Run(() =>
+        {
+            using var connection = OpenConnection();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                UPDATE uploads SET
+                    status = @status,
+                    verification = @verification,
+                    remarks = @remarks,
+                    last_error = '',
+                    updated_utc = @updated
+                WHERE id = (
+                    SELECT id FROM uploads
+                    WHERE lower(ecms_folder) = lower(@folder)
+                      AND lower(file_name) = lower(@file)
+                    ORDER BY updated_utc DESC
+                    LIMIT 1
+                );
+                """;
+            Add(command, "@status", (int)EcmsUploadStatus.Interrupted);
+            Add(command, "@verification", "Deleted");
+            Add(command, "@remarks", "Deleted through the ECMS Drive tab.");
+            Add(command, "@updated", ToText(DateTime.UtcNow));
+            Add(command, "@folder", ecmsFolder);
+            Add(command, "@file", fileName);
+            command.ExecuteNonQuery();
+        }, cancellationToken);
+
     public Task<EcmsUploadRecord?> FindByContentAsync(
         string sha256,
         string ecmsFolder,

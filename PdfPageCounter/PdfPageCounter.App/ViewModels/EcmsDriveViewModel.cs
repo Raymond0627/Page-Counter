@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Dispatching;
@@ -53,6 +54,7 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
     private DateTime? _reportWatchAfterUtc;
     private int _reportWatchTicks;
     private bool _historyRefreshing;
+    private bool _suppressDocumentSelection;
     private bool _suppressSettingsSave;
     private bool _initialized;
 
@@ -87,6 +89,8 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
     public ObservableCollection<EcmsQueueRow> VisibleQueue { get; } = new();
 
     public ObservableCollection<EcmsHistoryRow> History { get; } = new();
+
+    public ObservableCollection<EcmsRemoteDocumentRow> RemoteDocuments { get; } = new();
 
     public ObservableCollection<string> Warnings { get; } = new();
 
@@ -138,6 +142,21 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private bool _isHistoryLoading;
+
+    [ObservableProperty]
+    private bool _isLoadingDocuments;
+
+    [ObservableProperty]
+    private bool _hasRemoteDocuments;
+
+    [ObservableProperty]
+    private bool _allDocumentsSelected;
+
+    [ObservableProperty]
+    private int _selectedDocumentCount;
+
+    [ObservableProperty]
+    private string _remoteDocumentsStatus = string.Empty;
 
     [ObservableProperty]
     private bool _isReportChecking;
@@ -241,6 +260,18 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
     public bool CanCheckReports => !IsBusy && !IsReportChecking;
 
     public bool CanChangeSettings => !IsBusy;
+
+    public bool CanCreateFolder => !IsBusy && IsConnected && DestinationPath.Length > 0;
+
+    public bool CanRefreshDocuments => !IsBusy && IsConnected && DestinationPath.Length > 0;
+
+    public bool CanDeleteSelectedDocuments => !IsBusy && SelectedDocumentCount > 0;
+
+    public bool HasNoRemoteDocuments => !HasRemoteDocuments;
+
+    public string SelectedDocumentCountText => SelectedDocumentCount == 0
+        ? "None selected"
+        : $"{SelectedDocumentCount:N0} selected";
 
     public string DatabasePath => _ledger?.DatabasePath ?? EcmsUploadLedger.DefaultDatabasePath;
 
@@ -456,6 +487,259 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
         {
             await LoadRemoteChildrenAsync(node);
         }
+
+        await LoadRemoteDocumentsAsync();
+    }
+
+    [RelayCommand]
+    private async Task RefreshFolderContentsAsync()
+    {
+        await LoadRemoteDocumentsAsync();
+    }
+
+    public async Task LoadRemoteDocumentsAsync()
+    {
+        if (_client is null || !IsConnected || string.IsNullOrWhiteSpace(DestinationPath))
+        {
+            ClearRemoteDocuments("Select an ECMS folder to view its documents.");
+            return;
+        }
+
+        IsLoadingDocuments = true;
+        RemoteDocumentsStatus = "Loading documents…";
+        try
+        {
+            var entries = await _client.ListFolderAsync(DestinationPath, CancellationToken.None);
+            var documents = entries
+                .Where(entry => entry.IsDocument)
+                .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            foreach (var existing in RemoteDocuments)
+            {
+                existing.PropertyChanged -= OnRemoteDocumentPropertyChanged;
+            }
+
+            RemoteDocuments.Clear();
+            foreach (var entry in documents)
+            {
+                var row = new EcmsRemoteDocumentRow(entry);
+                row.PropertyChanged += OnRemoteDocumentPropertyChanged;
+                RemoteDocuments.Add(row);
+            }
+
+            HasRemoteDocuments = RemoteDocuments.Count > 0;
+            _suppressDocumentSelection = true;
+            AllDocumentsSelected = false;
+            SelectedDocumentCount = 0;
+            _suppressDocumentSelection = false;
+            RemoteDocumentsStatus = documents.Count == 0
+                ? "No documents in this folder."
+                : $"{documents.Count:N0} document(s) in {DestinationPath}";
+        }
+        catch (Exception ex)
+        {
+            ClearRemoteDocuments($"Could not list the folder: {ex.Message}");
+        }
+        finally
+        {
+            IsLoadingDocuments = false;
+            RefreshDerivedState();
+        }
+    }
+
+    private void ClearRemoteDocuments(string status)
+    {
+        foreach (var existing in RemoteDocuments)
+        {
+            existing.PropertyChanged -= OnRemoteDocumentPropertyChanged;
+        }
+
+        RemoteDocuments.Clear();
+        HasRemoteDocuments = false;
+        _suppressDocumentSelection = true;
+        AllDocumentsSelected = false;
+        SelectedDocumentCount = 0;
+        _suppressDocumentSelection = false;
+        RemoteDocumentsStatus = status;
+        RefreshDerivedState();
+    }
+
+    public async Task CreateFolderAsync(string folderName)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        if (!IsConnected)
+        {
+            await ConnectAsync();
+            if (!IsConnected)
+            {
+                return;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(DestinationPath))
+        {
+            SetError("Select an ECMS folder first.");
+            return;
+        }
+
+        var trimmed = (folderName ?? string.Empty).Trim();
+        if (trimmed.Length == 0)
+        {
+            SetError("Enter a folder name.");
+            return;
+        }
+
+        var sanitized = EcmsPath.SanitizeSegment(trimmed);
+        var path = EcmsPath.Combine(DestinationPath, sanitized);
+        IsBusy = true;
+        StatusText = "Creating folder…";
+        try
+        {
+            EnsureClientAndService();
+            var result = await _client!.EnsureFolderAsync(path, CancellationToken.None);
+            if (!result.Success)
+            {
+                SetError($"Could not create the folder: {result.Message}");
+                return;
+            }
+
+            StatusText = result.AlreadyExisted
+                ? $"Folder already existed: {path}"
+                : $"Folder created: {path}";
+
+            if (!string.Equals(sanitized, trimmed, StringComparison.Ordinal))
+            {
+                AddWarning($"Folder name adjusted from \"{trimmed}\" to \"{sanitized}\" because ECMS rejects some characters.");
+            }
+
+            if (SelectedRemoteFolder is not null)
+            {
+                SelectedRemoteFolder.IsLoaded = false;
+                await LoadRemoteChildrenAsync(SelectedRemoteFolder, CancellationToken.None);
+            }
+
+            await LoadRemoteDocumentsAsync();
+        }
+        catch (Exception ex)
+        {
+            SetError($"Could not create the folder: {ex.Message}");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task DeleteSelectedDocumentsAsync()
+    {
+        if (IsBusy || _client is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(DestinationPath))
+        {
+            SetError("Select an ECMS folder first.");
+            return;
+        }
+
+        var selected = RemoteDocuments.Where(row => row.IsSelected).ToList();
+        if (selected.Count == 0)
+        {
+            StatusText = "Select at least one document first.";
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = $"Deleting {selected.Count:N0} document(s)…";
+        var deleted = new List<EcmsRemoteDocumentRow>();
+        var failures = new List<string>();
+
+        try
+        {
+            EnsureLedger();
+            foreach (var row in selected)
+            {
+                try
+                {
+                    var result = await _client.DeleteDocumentAsync(
+                        DestinationPath, row.Name, CancellationToken.None);
+                    if (!result.Success)
+                    {
+                        failures.Add($"{row.Name}: {(result.Reason.Length > 0 ? result.Reason : result.Message)}");
+                        continue;
+                    }
+
+                    deleted.Add(row);
+                    if (_ledger is not null)
+                    {
+                        await _ledger.MarkDeletedAsync(DestinationPath, row.Name);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    failures.Add($"{row.Name}: {ex.Message}");
+                }
+            }
+
+            foreach (var row in deleted)
+            {
+                row.PropertyChanged -= OnRemoteDocumentPropertyChanged;
+                RemoteDocuments.Remove(row);
+            }
+
+            HasRemoteDocuments = RemoteDocuments.Count > 0;
+            _suppressDocumentSelection = true;
+            AllDocumentsSelected = false;
+            SelectedDocumentCount = 0;
+            _suppressDocumentSelection = false;
+            RemoteDocumentsStatus = RemoteDocuments.Count == 0
+                ? "No documents in this folder."
+                : $"{RemoteDocuments.Count:N0} document(s) in {DestinationPath}";
+            StatusText = failures.Count == 0
+                ? $"Deleted {deleted.Count:N0} document(s)."
+                : $"Deleted {deleted.Count:N0} document(s); {failures.Count:N0} failed.";
+
+            if (failures.Count > 0)
+            {
+                SetError(string.Join(" | ", failures.Take(5)));
+            }
+        }
+        catch (Exception ex)
+        {
+            SetError($"Could not delete the selected documents: {ex.Message}");
+        }
+        finally
+        {
+            IsBusy = false;
+            RefreshDerivedState();
+        }
+    }
+
+    private void OnRemoteDocumentPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(EcmsRemoteDocumentRow.IsSelected) || _suppressDocumentSelection)
+        {
+            return;
+        }
+
+        UpdateSelectedDocumentCount();
+    }
+
+    private void UpdateSelectedDocumentCount()
+    {
+        var count = RemoteDocuments.Count(row => row.IsSelected);
+        _suppressDocumentSelection = true;
+        SelectedDocumentCount = count;
+        AllDocumentsSelected = RemoteDocuments.Count > 0 && count == RemoteDocuments.Count;
+        _suppressDocumentSelection = false;
+        OnPropertyChanged(nameof(SelectedDocumentCountText));
+        OnPropertyChanged(nameof(CanDeleteSelectedDocuments));
     }
 
     // --------------------------------------------------------------------
@@ -581,6 +865,7 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
             {
                 SelectedRemoteFolder.IsLoaded = false;
                 await LoadRemoteChildrenAsync(SelectedRemoteFolder);
+                await LoadRemoteDocumentsAsync();
             }
         }
         catch (OperationCanceledException)
@@ -1117,6 +1402,7 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
         RemoteRoots.Clear();
         DestinationPath = string.Empty;
         SelectedRemoteFolder = null;
+        ClearRemoteDocuments("Select an ECMS folder to view its documents.");
 
         _client?.Dispose();
         _client = null;
@@ -1285,6 +1571,11 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanRecheck));
         OnPropertyChanged(nameof(CanCheckReports));
         OnPropertyChanged(nameof(CanChangeSettings));
+        OnPropertyChanged(nameof(CanCreateFolder));
+        OnPropertyChanged(nameof(CanRefreshDocuments));
+        OnPropertyChanged(nameof(CanDeleteSelectedDocuments));
+        OnPropertyChanged(nameof(HasNoRemoteDocuments));
+        OnPropertyChanged(nameof(SelectedDocumentCountText));
         OnPropertyChanged(nameof(HasWarnings));
         OnPropertyChanged(nameof(WarningText));
         OnPropertyChanged(nameof(HasReport));
@@ -1407,6 +1698,34 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
     partial void OnHasRunChanged(bool value) => RefreshDerivedState();
 
     partial void OnHasHistoryChanged(bool value) => RefreshDerivedState();
+
+    partial void OnHasRemoteDocumentsChanged(bool value) =>
+        OnPropertyChanged(nameof(HasNoRemoteDocuments));
+
+    partial void OnSelectedDocumentCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(SelectedDocumentCountText));
+        OnPropertyChanged(nameof(CanDeleteSelectedDocuments));
+    }
+
+    partial void OnIsLoadingDocumentsChanged(bool value) => RefreshDerivedState();
+
+    partial void OnAllDocumentsSelectedChanged(bool value)
+    {
+        if (_suppressDocumentSelection)
+        {
+            return;
+        }
+
+        _suppressDocumentSelection = true;
+        foreach (var row in RemoteDocuments)
+        {
+            row.IsSelected = value;
+        }
+
+        _suppressDocumentSelection = false;
+        UpdateSelectedDocumentCount();
+    }
 
     partial void OnIsReportCheckingChanged(bool value) => RefreshDerivedState();
 

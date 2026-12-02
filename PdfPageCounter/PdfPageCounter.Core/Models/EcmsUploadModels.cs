@@ -135,6 +135,18 @@ public sealed class EcmsFolderResult
     public string Message { get; init; } = string.Empty;
 }
 
+/// <summary>Result of deleting a document through API 9.</summary>
+public sealed class EcmsDeleteResult
+{
+    public bool Success { get; init; }
+
+    public string Message { get; init; } = string.Empty;
+
+    public string Reason { get; init; } = string.Empty;
+
+    public string RawResponse { get; init; } = string.Empty;
+}
+
 /// <summary>Normalised response from the upload endpoint.</summary>
 public sealed class EcmsUploadResponse
 {
