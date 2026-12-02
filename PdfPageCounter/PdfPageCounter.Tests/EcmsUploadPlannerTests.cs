@@ -27,14 +27,14 @@ public sealed class EcmsUploadPlannerTests : IDisposable
         var first = await planner.PlanAsync([candidate], "run-1", options);
         var firstItem = Assert.Single(first);
         Assert.Equal(EcmsUploadDecision.Upload, firstItem.Decision);
-        Assert.False(string.IsNullOrWhiteSpace(candidate.Sha256));
+        Assert.True(string.IsNullOrWhiteSpace(candidate.Sha256));
 
         var record = new EcmsUploadRecord
         {
             SourcePath = file,
             SourceSize = candidate.Size,
             SourceMtimeUtc = candidate.LastWriteUtc,
-            Sha256 = candidate.Sha256,
+            Sha256 = ContentHasher.Sha256File(file),
             LocalRoot = _root,
             RelativePath = "A.pdf",
             EcmsFolder = "IC MANILA / DEPT",
@@ -68,7 +68,7 @@ public sealed class EcmsUploadPlannerTests : IDisposable
             SourcePath = file,
             SourceSize = candidate.Size,
             SourceMtimeUtc = candidate.LastWriteUtc,
-            Sha256 = candidate.Sha256,
+            Sha256 = ContentHasher.Sha256File(file),
             LocalRoot = _root,
             RelativePath = "B.pdf",
             EcmsFolder = "IC MANILA / DEPT",
@@ -106,7 +106,7 @@ public sealed class EcmsUploadPlannerTests : IDisposable
             SourcePath = file,
             SourceSize = candidate.Size,
             SourceMtimeUtc = candidate.LastWriteUtc,
-            Sha256 = candidate.Sha256,
+            Sha256 = ContentHasher.Sha256File(file),
             LocalRoot = _root,
             RelativePath = "C.pdf",
             EcmsFolder = "IC MANILA / DEPT",

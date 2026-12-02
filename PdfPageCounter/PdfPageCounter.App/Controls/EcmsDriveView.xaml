@@ -134,6 +134,23 @@
                                    FontSize="13"
                                    TextTrimming="CharacterEllipsis"
                                    ToolTipService.ToolTip="{Binding DestinationPath}" />
+                        <Grid ColumnSpacing="5"
+                              Visibility="{Binding HasDroppedFolders, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Grid.Column="0" Glyph="&#xE8B7;" FontSize="11"
+                                      Foreground="{ThemeResource AccentFillColorDefaultBrush}"
+                                      VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="Dropped from:" FontSize="11"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Grid.Column="2" Text="{Binding DroppedFoldersText}"
+                                       FontSize="11"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTipService.ToolTip="{Binding DroppedFoldersText}" />
+                        </Grid>
                     </StackPanel>
 
                     <Button Grid.Column="1" Content="Choose files…" Click="ChooseFilesButton_Click" />
@@ -412,9 +429,13 @@
                                         </Grid.ColumnDefinitions>
 
                                         <StackPanel Grid.Column="0" Spacing="0">
-                                            <TextBlock Text="{x:Bind FileName}" FontSize="12" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{x:Bind AttemptsText}" FontSize="10"
-                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock Text="{x:Bind FileName}" FontSize="12"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTipService.ToolTip="{x:Bind AttemptsText}" />
+                                            <TextBlock Text="{x:Bind SourceRootText}" FontSize="10"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTipService.ToolTip="{x:Bind SourceRootText}" />
                                         </StackPanel>
 
                                         <TextBlock Grid.Column="1" Text="{x:Bind EcmsFolder}" FontSize="11"

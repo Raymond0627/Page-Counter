@@ -102,6 +102,12 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
     private string _destinationPath = string.Empty;
 
     [ObservableProperty]
+    private string _droppedFoldersText = string.Empty;
+
+    [ObservableProperty]
+    private bool _hasDroppedFolders;
+
+    [ObservableProperty]
     private EcmsRemoteFolderViewModel? _selectedRemoteFolder;
 
     [ObservableProperty]
@@ -445,17 +451,7 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
         try
         {
             var entries = await _client.ListFolderAsync(node.Path, cancellationToken);
-            node.Children.Clear();
-            foreach (var folder in entries
-                         .Where(entry => entry.IsFolder)
-                         .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase))
-            {
-                var childPath = EcmsPath.Combine(node.Path, folder.Name);
-                var child = new EcmsRemoteFolderViewModel(folder.Name, childPath);
-                child.Children.Add(EcmsRemoteFolderViewModel.Placeholder());
-                node.Children.Add(child);
-            }
-
+            PopulateRemoteChildren(node, entries);
             node.IsLoaded = true;
         }
         catch (OperationCanceledException)
@@ -472,6 +468,62 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// Lists a folder once and fills both the child-folder tree and the document
+    /// contents. This avoids the old double list call when selecting a folder.
+    /// </summary>
+    public async Task LoadRemoteFolderAsync(EcmsRemoteFolderViewModel node)
+    {
+        if (node.IsPlaceholder || node.IsLoading || _client is null)
+        {
+            return;
+        }
+
+        node.IsLoading = true;
+        node.Error = string.Empty;
+        IsLoadingDocuments = true;
+        RemoteDocumentsStatus = "Loading documents…";
+
+        try
+        {
+            var entries = await _client.ListFolderAsync(node.Path, CancellationToken.None);
+            PopulateRemoteChildren(node, entries);
+            ApplyRemoteDocuments(entries);
+            node.IsLoaded = true;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            node.Error = ex.Message;
+            ClearRemoteDocuments($"Could not list the folder: {ex.Message}");
+        }
+        finally
+        {
+            node.IsLoading = false;
+            IsLoadingDocuments = false;
+            RefreshDerivedState();
+        }
+    }
+
+    private static void PopulateRemoteChildren(
+        EcmsRemoteFolderViewModel node,
+        IReadOnlyList<EcmsFolderEntry> entries)
+    {
+        node.Children.Clear();
+        foreach (var folder in entries
+                     .Where(entry => entry.IsFolder)
+                     .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            var childPath = EcmsPath.Combine(node.Path, folder.Name);
+            var child = new EcmsRemoteFolderViewModel(folder.Name, childPath);
+            child.Children.Add(EcmsRemoteFolderViewModel.Placeholder());
+            node.Children.Add(child);
+        }
+    }
+
     public async Task SelectRemoteFolderAsync(EcmsRemoteFolderViewModel node)
     {
         if (node.IsPlaceholder)
@@ -485,10 +537,12 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
 
         if (!node.IsLoaded)
         {
-            await LoadRemoteChildrenAsync(node);
+            await LoadRemoteFolderAsync(node);
         }
-
-        await LoadRemoteDocumentsAsync();
+        else
+        {
+            await LoadRemoteDocumentsAsync();
+        }
     }
 
     [RelayCommand]
@@ -510,32 +564,7 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
         try
         {
             var entries = await _client.ListFolderAsync(DestinationPath, CancellationToken.None);
-            var documents = entries
-                .Where(entry => entry.IsDocument)
-                .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            foreach (var existing in RemoteDocuments)
-            {
-                existing.PropertyChanged -= OnRemoteDocumentPropertyChanged;
-            }
-
-            RemoteDocuments.Clear();
-            foreach (var entry in documents)
-            {
-                var row = new EcmsRemoteDocumentRow(entry);
-                row.PropertyChanged += OnRemoteDocumentPropertyChanged;
-                RemoteDocuments.Add(row);
-            }
-
-            HasRemoteDocuments = RemoteDocuments.Count > 0;
-            _suppressDocumentSelection = true;
-            AllDocumentsSelected = false;
-            SelectedDocumentCount = 0;
-            _suppressDocumentSelection = false;
-            RemoteDocumentsStatus = documents.Count == 0
-                ? "No documents in this folder."
-                : $"{documents.Count:N0} document(s) in {DestinationPath}";
+            ApplyRemoteDocuments(entries);
         }
         catch (Exception ex)
         {
@@ -546,6 +575,37 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
             IsLoadingDocuments = false;
             RefreshDerivedState();
         }
+    }
+
+    private void ApplyRemoteDocuments(IReadOnlyList<EcmsFolderEntry> entries)
+    {
+        var documents = entries
+            .Where(entry => entry.IsDocument)
+            .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        foreach (var existing in RemoteDocuments)
+        {
+            existing.PropertyChanged -= OnRemoteDocumentPropertyChanged;
+        }
+
+        RemoteDocuments.Clear();
+        foreach (var entry in documents)
+        {
+            var row = new EcmsRemoteDocumentRow(entry);
+            row.PropertyChanged += OnRemoteDocumentPropertyChanged;
+            RemoteDocuments.Add(row);
+        }
+
+        HasRemoteDocuments = RemoteDocuments.Count > 0;
+        _suppressDocumentSelection = true;
+        AllDocumentsSelected = false;
+        SelectedDocumentCount = 0;
+        _suppressDocumentSelection = false;
+        RemoteDocumentsStatus = documents.Count == 0
+            ? "No documents in this folder."
+            : $"{documents.Count:N0} document(s) in {DestinationPath}";
+        RefreshDerivedState();
     }
 
     private void ClearRemoteDocuments(string status)
@@ -620,10 +680,8 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
             if (SelectedRemoteFolder is not null)
             {
                 SelectedRemoteFolder.IsLoaded = false;
-                await LoadRemoteChildrenAsync(SelectedRemoteFolder, CancellationToken.None);
+                await LoadRemoteFolderAsync(SelectedRemoteFolder);
             }
-
-            await LoadRemoteDocumentsAsync();
         }
         catch (Exception ex)
         {
@@ -864,8 +922,7 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
             if (SelectedRemoteFolder is not null)
             {
                 SelectedRemoteFolder.IsLoaded = false;
-                await LoadRemoteChildrenAsync(SelectedRemoteFolder);
-                await LoadRemoteDocumentsAsync();
+                await LoadRemoteFolderAsync(SelectedRemoteFolder);
             }
         }
         catch (OperationCanceledException)
@@ -940,6 +997,8 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
         _rowByItem.Clear();
         _run = null;
         HasRun = false;
+        DroppedFoldersText = string.Empty;
+        HasDroppedFolders = false;
         StopReportWatch();
         UpdateCounts();
         StatusText = "Queue cleared. The upload history is still available.";
@@ -957,6 +1016,16 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
             Queue.Add(row);
             _rowByItem[item] = row;
         }
+
+        var roots = run.DroppedPaths.Count > 0
+            ? run.DroppedPaths
+            : run.Items
+                .Select(item => item.Candidate.SourceRoot)
+                .Where(root => !string.IsNullOrWhiteSpace(root))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        DroppedFoldersText = string.Join("   ·   ", roots);
+        HasDroppedFolders = roots.Count > 0;
 
         RebuildVisibleQueue();
     }
@@ -1590,6 +1659,8 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
         _rowByItem.Clear();
         _run = null;
         HasRun = false;
+        DroppedFoldersText = string.Empty;
+        HasDroppedFolders = false;
         LastReportPath = string.Empty;
         HasReport = false;
         ReportImportSummary = string.Empty;

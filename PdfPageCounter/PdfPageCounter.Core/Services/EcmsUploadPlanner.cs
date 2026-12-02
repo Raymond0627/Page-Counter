@@ -4,8 +4,9 @@ namespace PdfPageCounter.Core.Services;
 
 /// <summary>
 /// Compares scanned files with the upload ledger and decides what to do with
-/// each one. Unchanged files are skipped without being read; files that need
-/// content matching are SHA-256 hashed once.
+/// each one. Existing files are skipped without being read; the full SHA-256
+/// fingerprint is computed lazily by the upload service only when a new file is
+/// about to be uploaded.
 /// </summary>
 public sealed class EcmsUploadPlanner
 {
@@ -93,58 +94,6 @@ public sealed class EcmsUploadPlanner
                 continue;
             }
 
-            item.Status = EcmsUploadStatus.Hashing;
-            item.Message = "Reading file fingerprint…";
-            progress?.Report(new EcmsUploadProgress
-            {
-                Phase = "Hashing",
-                Processed = index,
-                Total = candidates.Count,
-                CurrentFile = candidate.SourcePath,
-                Message = $"Reading {index:N0}/{candidates.Count:N0}",
-            });
-
-            string hash;
-            try
-            {
-                hash = await Task.Run(
-                    () => ContentHasher.Sha256File(candidate.SourcePath),
-                    cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                item.Decision = EcmsUploadDecision.Upload;
-                item.Status = EcmsUploadStatus.Failed;
-                item.Message = $"Could not read the source file: {ex.Message}";
-                item.Remarks = item.Message;
-                continue;
-            }
-
-            candidate.Sha256 = hash;
-
-            var byContent = await _ledger.FindByContentAsync(
-                hash,
-                candidate.EcmsFolder,
-                candidate.FileName,
-                cancellationToken).ConfigureAwait(false);
-
-            if (byContent is not null)
-            {
-                ApplyRecord(item, byContent, "Same file content already uploaded.");
-                if (!string.Equals(byContent.SourcePath, candidate.SourcePath, StringComparison.OrdinalIgnoreCase))
-                {
-                    await _ledger.TouchSourceAsync(
-                        byContent.Id,
-                        candidate.SourcePath,
-                        candidate.Size,
-                        candidate.LastWriteUtc,
-                        cancellationToken).ConfigureAwait(false);
-                    item.Message = "Same content already uploaded from " + byContent.SourcePath;
-                }
-
-                continue;
-            }
-
             var byTarget = await _ledger.FindByTargetAsync(
                 candidate.EcmsFolder,
                 candidate.FileName,
@@ -152,18 +101,40 @@ public sealed class EcmsUploadPlanner
 
             if (byTarget is not null)
             {
-                if (string.Equals(byTarget.Sha256, hash, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(byTarget.SourcePath, candidate.SourcePath, StringComparison.OrdinalIgnoreCase))
                 {
-                    ApplyRecord(item, byTarget, "Same content already uploaded.");
+                    if (byTarget.Status is EcmsUploadStatus.Failed or
+                        EcmsUploadStatus.Interrupted or
+                        EcmsUploadStatus.Cancelled or
+                        EcmsUploadStatus.Queued or
+                        EcmsUploadStatus.Checking or
+                        EcmsUploadStatus.Hashing or
+                        EcmsUploadStatus.Uploading or
+                        EcmsUploadStatus.Verifying)
+                    {
+                        ApplyRecord(item, byTarget, "Previous upload needs retry.");
+                    }
+                    else
+                    {
+                        item.Decision = EcmsUploadDecision.Modified;
+                        item.Status = EcmsUploadStatus.Modified;
+                        item.LedgerId = byTarget.Id;
+                        item.Verification = byTarget.Verification;
+                        item.Message = "This file changed after it was uploaded. The ECMS copy was left untouched.";
+                        item.Remarks = item.Message;
+                    }
                 }
-                else if (string.Equals(byTarget.SourcePath, candidate.SourcePath, StringComparison.OrdinalIgnoreCase))
+                else if (byTarget.SourceSize == candidate.Size &&
+                         byTarget.SourceMtimeUtc == candidate.LastWriteUtc)
                 {
-                    item.Decision = EcmsUploadDecision.Modified;
-                    item.Status = EcmsUploadStatus.Modified;
-                    item.LedgerId = byTarget.Id;
-                    item.Verification = byTarget.Verification;
-                    item.Message = "This file changed after it was uploaded. The ECMS copy was left untouched.";
-                    item.Remarks = item.Message;
+                    ApplyRecord(item, byTarget, "Same file already uploaded.");
+                    await _ledger.TouchSourceAsync(
+                        byTarget.Id,
+                        candidate.SourcePath,
+                        candidate.Size,
+                        candidate.LastWriteUtc,
+                        cancellationToken).ConfigureAwait(false);
+                    item.Message = "Same file already uploaded from " + byTarget.SourcePath;
                 }
                 else
                 {
@@ -178,6 +149,9 @@ public sealed class EcmsUploadPlanner
                 continue;
             }
 
+            // Do not read the whole file here. The upload service computes the
+            // SHA-256 only when the file is actually about to be uploaded, so a
+            // large folder no longer waits for every PDF to be hashed first.
             item.Decision = EcmsUploadDecision.Upload;
             item.Status = EcmsUploadStatus.Queued;
             item.Message = candidate.FolderNameWasSanitised

@@ -152,6 +152,10 @@ public sealed class EcmsHistoryRow
 
     public string UpdatedText => Record.UpdatedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
 
+    public string SourceRootText => string.IsNullOrWhiteSpace(Record.LocalRoot)
+        ? Path.GetDirectoryName(Record.SourcePath) ?? string.Empty
+        : Record.LocalRoot;
+
     public string AttemptsText => Record.Attempts <= 1 ? "1 attempt" : $"{Record.Attempts:N0} attempts";
 
     public bool CanRetry => Record.Status is EcmsUploadStatus.Failed or

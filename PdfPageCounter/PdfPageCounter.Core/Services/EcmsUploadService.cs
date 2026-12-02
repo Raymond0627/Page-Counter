@@ -258,6 +258,34 @@ public sealed class EcmsUploadService
             return;
         }
 
+        if (string.IsNullOrWhiteSpace(item.Candidate.Sha256))
+        {
+            item.Status = EcmsUploadStatus.Hashing;
+            item.Progress = 0;
+            item.Message = "Reading file fingerprint…";
+            RaiseItemChanged(item);
+            try
+            {
+                item.Candidate.Sha256 = await Task.Run(
+                    () => ContentHasher.Sha256File(item.Candidate.SourcePath),
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                await MarkCancelledAsync(item, run, CancellationToken.None).ConfigureAwait(false);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                await MarkFailedAsync(
+                    item,
+                    run,
+                    $"Could not read the source file: {ex.Message}",
+                    cancellationToken).ConfigureAwait(false);
+                return;
+            }
+        }
+
         item.Status = EcmsUploadStatus.Uploading;
         item.Progress = 0;
         item.Message = "Uploading…";

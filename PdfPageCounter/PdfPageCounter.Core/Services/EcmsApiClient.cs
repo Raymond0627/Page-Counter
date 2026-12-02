@@ -397,6 +397,7 @@ public sealed class EcmsApiClient : IDisposable
         {
             Content = form,
         };
+        request.Headers.ExpectContinue = false;
 
         var raw = await SendRawAsync(request, TimeSpan.FromSeconds(Options.UploadTimeoutSeconds), cancellationToken)
             .ConfigureAwait(false);
