@@ -36,14 +36,14 @@ public sealed class AppSettings
 
     // ---------------- ECMS Drive ----------------
 
-    /// <summary>Base URL of the ECMS server (for example the UAT instance).</summary>
-    public string EcmsBaseUrl { get; set; } = "https://ecmsuat.insurance.gov.ph";
+    /// <summary>Base URL of the ECMS server.</summary>
+    public string EcmsBaseUrl { get; set; } = "https://ecms.insurance.gov.ph";
 
     /// <summary>User recorded in the ECMS audit trail.</summary>
     public string EcmsUser { get; set; } = "Infosystem";
 
     /// <summary>Comma-separated cabinets shown at the root of the remote tree.</summary>
-    public string EcmsCabinets { get; set; } = "IC MANILA, Records";
+    public string EcmsCabinets { get; set; } = "IC MANILA, Records, IC MANILA PROD";
 
     /// <summary>Parallel uploads (1-8).</summary>
     public int EcmsConcurrency { get; set; } = 3;
@@ -54,6 +54,9 @@ public sealed class AppSettings
     public int EcmsRequestTimeoutSeconds { get; set; } = 120;
 
     public int EcmsUploadTimeoutSeconds { get; set; } = 300;
+
+    /// <summary>Network retry window before a file is marked failed.</summary>
+    public int EcmsRetryWindowSeconds { get; set; } = 180;
 
     /// <summary>True = API 2 (24-hour token); false = API 1 (60-second token).</summary>
     public bool EcmsUse24HourToken { get; set; } = true;
@@ -88,7 +91,7 @@ public sealed class AppSettings
 public sealed class SettingsStore
 {
     /// <summary>Current settings schema version. Bump when a migration is added.</summary>
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -170,7 +173,7 @@ public sealed class SettingsStore
             // guards repair any blank values written by an interrupted save.
             if (string.IsNullOrWhiteSpace(settings.EcmsBaseUrl))
             {
-                settings.EcmsBaseUrl = "https://ecmsuat.insurance.gov.ph";
+                settings.EcmsBaseUrl = "https://ecms.insurance.gov.ph";
             }
 
             if (string.IsNullOrWhiteSpace(settings.EcmsUser))
@@ -180,7 +183,7 @@ public sealed class SettingsStore
 
             if (string.IsNullOrWhiteSpace(settings.EcmsCabinets))
             {
-                settings.EcmsCabinets = "IC MANILA, Records";
+                settings.EcmsCabinets = "IC MANILA, Records, IC MANILA PROD";
             }
 
             if (settings.EcmsConcurrency is < 1 or > 8)
@@ -201,6 +204,11 @@ public sealed class SettingsStore
             if (settings.EcmsUploadTimeoutSeconds <= 0)
             {
                 settings.EcmsUploadTimeoutSeconds = 300;
+            }
+
+            if (settings.EcmsRetryWindowSeconds is < 30 or > 600)
+            {
+                settings.EcmsRetryWindowSeconds = 180;
             }
 
             if (string.IsNullOrWhiteSpace(settings.EcmsReportFolder))

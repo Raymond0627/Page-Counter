@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using PdfPageCounter.Core.Models;
+using PdfPageCounter.Core.Services;
 
 namespace PdfPageCounter_App.Services;
 
@@ -80,7 +81,7 @@ public static class EcmsSettingsMapper
         var credentials = EcmsCredentialProtector.Unprotect(settings.EcmsCredentialsCipher);
         return new EcmsConnectionOptions
         {
-            BaseUrl = settings.EcmsBaseUrl,
+            BaseUrl = EcmsApiClient.NormalizeBaseUrl(settings.EcmsBaseUrl),
             ApiKey = credentials.ApiKey,
             ServiceName = credentials.ServiceName,
             Password = credentials.Password,
@@ -92,6 +93,7 @@ public static class EcmsSettingsMapper
             MaxFileMb = Math.Max(1, settings.EcmsMaxFileMb),
             RequestTimeoutSeconds = Math.Max(10, settings.EcmsRequestTimeoutSeconds),
             UploadTimeoutSeconds = Math.Max(30, settings.EcmsUploadTimeoutSeconds),
+            RetryWindowSeconds = Math.Clamp(settings.EcmsRetryWindowSeconds, 30, 600),
             VerifyAfterUpload = settings.EcmsVerifyAfterUpload,
             PreserveDroppedFolderName = settings.EcmsPreserveDroppedFolderName,
             AutoStartUpload = settings.EcmsAutoStartUpload,
@@ -102,13 +104,14 @@ public static class EcmsSettingsMapper
 
     public static void SaveOptions(AppSettings settings, EcmsConnectionOptions options)
     {
-        settings.EcmsBaseUrl = (options.BaseUrl ?? string.Empty).Trim();
+        settings.EcmsBaseUrl = EcmsApiClient.NormalizeBaseUrl(options.BaseUrl);
         settings.EcmsUser = (options.User ?? string.Empty).Trim();
         settings.EcmsCabinets = string.Join(", ", options.Cabinets);
         settings.EcmsConcurrency = Math.Clamp(options.Concurrency, 1, 8);
         settings.EcmsMaxFileMb = Math.Max(1, options.MaxFileMb);
         settings.EcmsRequestTimeoutSeconds = Math.Max(10, options.RequestTimeoutSeconds);
         settings.EcmsUploadTimeoutSeconds = Math.Max(30, options.UploadTimeoutSeconds);
+        settings.EcmsRetryWindowSeconds = Math.Clamp(options.RetryWindowSeconds, 30, 600);
         settings.EcmsUse24HourToken = options.Use24HourToken;
         settings.EcmsVerifyAfterUpload = options.VerifyAfterUpload;
         settings.EcmsPreserveDroppedFolderName = options.PreserveDroppedFolderName;

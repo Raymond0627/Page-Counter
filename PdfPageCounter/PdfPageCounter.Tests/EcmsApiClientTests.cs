@@ -138,6 +138,20 @@ public sealed class EcmsApiClientTests : IDisposable
     }
 
     [Fact]
+    public void NormalizeBaseUrl_StripsPastedApiEndpoints()
+    {
+        Assert.Equal(
+            "https://ecms.insurance.gov.ph",
+            EcmsApiClient.NormalizeBaseUrl("https://ecms.insurance.gov.ph/TokenApi/generateTokenTwentyFourHours"));
+        Assert.Equal(
+            "https://ecms.insurance.gov.ph",
+            EcmsApiClient.NormalizeBaseUrl("https://ecms.insurance.gov.ph/ViewDocumentApi/ListOfFolderDocumentsApi"));
+        Assert.Equal(
+            "https://ecms.insurance.gov.ph",
+            EcmsApiClient.NormalizeBaseUrl("https://ecms.insurance.gov.ph/"));
+    }
+
+    [Fact]
     public async Task TokenEndpoint_FollowsConfiguredLifetime()
     {
         string? requestedPath = null;

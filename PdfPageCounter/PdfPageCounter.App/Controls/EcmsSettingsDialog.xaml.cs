@@ -26,7 +26,7 @@ public sealed partial class EcmsSettingsDialog : ContentDialog
     private void Populate(EcmsConnectionOptions options)
     {
         _loading = true;
-        BaseUrlBox.Text = options.BaseUrl;
+        BaseUrlBox.Text = EcmsApiClient.NormalizeBaseUrl(options.BaseUrl);
         ApiKeyBox.Password = options.ApiKey;
         ServiceNameBox.Text = options.ServiceName;
         PasswordBox.Password = options.Password;
@@ -37,6 +37,7 @@ public sealed partial class EcmsSettingsDialog : ContentDialog
         MaxFileBox.Value = options.MaxFileMb;
         RequestTimeoutBox.Value = options.RequestTimeoutSeconds;
         UploadTimeoutBox.Value = options.UploadTimeoutSeconds;
+        RetryWindowBox.Value = options.RetryWindowSeconds;
         VerifyToggle.IsOn = options.VerifyAfterUpload;
         PreserveToggle.IsOn = options.PreserveDroppedFolderName;
         AutoStartToggle.IsOn = options.AutoStartUpload;
@@ -74,6 +75,21 @@ public sealed partial class EcmsSettingsDialog : ContentDialog
             }
         }
 
+        // Fresh machine (no API key/password yet): show the shipped template so
+        // the base URL, service, client ID and token type are prefilled.
+        if (string.IsNullOrWhiteSpace(options.ApiKey) && string.IsNullOrWhiteSpace(options.Password))
+        {
+            foreach (var item in PresetBox.Items.OfType<ComboBoxItem>())
+            {
+                if (item.Tag is EcmsCredentialPreset template &&
+                    string.IsNullOrWhiteSpace(template.CredentialsCipher))
+                {
+                    PresetBox.SelectedItem = item;
+                    return;
+                }
+            }
+        }
+
         PresetBox.SelectedIndex = 0;
     }
 
@@ -87,10 +103,17 @@ public sealed partial class EcmsSettingsDialog : ContentDialog
         }
 
         var credentials = preset.Credentials;
+        var serviceName = string.IsNullOrWhiteSpace(preset.ServiceName)
+            ? credentials.ServiceName
+            : preset.ServiceName;
+        var clientId = string.IsNullOrWhiteSpace(preset.ClientId)
+            ? credentials.ClientId
+            : preset.ClientId;
+
         return string.Equals(credentials.ApiKey, options.ApiKey, StringComparison.Ordinal) &&
-               string.Equals(credentials.ServiceName, options.ServiceName, StringComparison.Ordinal) &&
+               string.Equals(serviceName, options.ServiceName, StringComparison.Ordinal) &&
                string.Equals(credentials.Password, options.Password, StringComparison.Ordinal) &&
-               string.Equals(credentials.ClientId, options.ClientId, StringComparison.Ordinal);
+               string.Equals(clientId, options.ClientId, StringComparison.Ordinal);
     }
 
     private void PresetBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -101,13 +124,28 @@ public sealed partial class EcmsSettingsDialog : ContentDialog
         }
 
         var credentials = preset.Credentials;
-        BaseUrlBox.Text = preset.BaseUrl;
-        ApiKeyBox.Password = credentials.ApiKey;
-        ServiceNameBox.Text = credentials.ServiceName;
-        PasswordBox.Password = credentials.Password;
-        ClientIdBox.Text = credentials.ClientId;
+        BaseUrlBox.Text = EcmsApiClient.NormalizeBaseUrl(preset.BaseUrl);
+        ServiceNameBox.Text = string.IsNullOrWhiteSpace(preset.ServiceName)
+            ? credentials.ServiceName
+            : preset.ServiceName;
+        ClientIdBox.Text = string.IsNullOrWhiteSpace(preset.ClientId)
+            ? credentials.ClientId
+            : preset.ClientId;
         UserBox.Text = preset.User;
         SetTokenMode(preset.Use24HourToken);
+
+        // A built-in template has no secret fields. Do not erase a key or
+        // password the user already typed when selecting it.
+        if (!string.IsNullOrWhiteSpace(credentials.ApiKey))
+        {
+            ApiKeyBox.Password = credentials.ApiKey;
+        }
+
+        if (!string.IsNullOrWhiteSpace(credentials.Password))
+        {
+            PasswordBox.Password = credentials.Password;
+        }
+
         ShowResult(InfoBarSeverity.Informational, "Preset loaded: " + preset.Name);
     }
 
@@ -141,7 +179,7 @@ public sealed partial class EcmsSettingsDialog : ContentDialog
     {
         return new EcmsConnectionOptions
         {
-            BaseUrl = BaseUrlBox.Text.Trim(),
+            BaseUrl = EcmsApiClient.NormalizeBaseUrl(BaseUrlBox.Text),
             ApiKey = ApiKeyBox.Password,
             ServiceName = ServiceNameBox.Text.Trim(),
             Password = PasswordBox.Password,
@@ -153,6 +191,7 @@ public sealed partial class EcmsSettingsDialog : ContentDialog
             MaxFileMb = ReadInt(MaxFileBox.Value, 50, 1, 4096),
             RequestTimeoutSeconds = ReadInt(RequestTimeoutBox.Value, 120, 10, 600),
             UploadTimeoutSeconds = ReadInt(UploadTimeoutBox.Value, 300, 30, 3600),
+            RetryWindowSeconds = ReadInt(RetryWindowBox.Value, 180, 30, 600),
             VerifyAfterUpload = VerifyToggle.IsOn,
             PreserveDroppedFolderName = PreserveToggle.IsOn,
             AutoStartUpload = AutoStartToggle.IsOn,

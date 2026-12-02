@@ -19,6 +19,26 @@ public sealed class EcmsApiClient : IDisposable
         PropertyNameCaseInsensitive = true,
     };
 
+    private static readonly string[] ApiPathMarkers =
+    [
+        "/TokenApi",
+        "/ViewDocumentApi",
+        "/UploadApi",
+        "/CreateApi",
+        "/DeleteApi",
+        "/DownloadApi",
+        "/MoveApi",
+        "/SearchApi",
+        "/DataEntryApi",
+        "/DocumentSet",
+        "/GroupsApi",
+        "/UserCreationApi",
+        "/workflowApi",
+        "/MasterDataEntryApi",
+        "/AuthenticateApi",
+        "/DocumentTypeAPI",
+    ];
+
     private readonly HttpClient _http;
     private readonly bool _ownsHttpClient;
     private readonly SemaphoreSlim _tokenLock = new(1, 1);
@@ -517,13 +537,39 @@ public sealed class EcmsApiClient : IDisposable
 
     private string BuildUrl(string relativePath)
     {
-        var baseUrl = (Options.BaseUrl ?? string.Empty).Trim().TrimEnd('/');
+        var baseUrl = NormalizeBaseUrl(Options.BaseUrl);
         if (baseUrl.Length == 0)
         {
             throw new EcmsApiException("The ECMS base URL is not configured.");
         }
 
         return baseUrl + relativePath;
+    }
+
+    /// <summary>
+    /// Accepts a base URL or a pasted API endpoint and returns the server root.
+    /// For example, "https://ecms.insurance.gov.ph/TokenApi/generateToken..."
+    /// becomes "https://ecms.insurance.gov.ph".
+    /// </summary>
+    public static string NormalizeBaseUrl(string? baseUrl)
+    {
+        var value = (baseUrl ?? string.Empty).Trim();
+        if (value.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        foreach (var marker in ApiPathMarkers)
+        {
+            var index = value.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (index > 0)
+            {
+                value = value[..index];
+                break;
+            }
+        }
+
+        return value.TrimEnd('/');
     }
 
     private async Task<string> SendRawAsync(

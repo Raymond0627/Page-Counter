@@ -120,6 +120,17 @@ Presets are stored locally at
 They are not part of the source tree or installer, so they can be removed or
 replaced without rebuilding the app.
 
+The app also ships a **non-secret production template** named
+`ECMS Production — pcountsystem (24-hour token)`. It pre-fills the production
+base URL, service name, client ID, audit user and token type. The API key and
+password still have to be entered once on each machine; production secrets are
+deliberately not committed to this public repository.
+
+The base URL field accepts either the server root
+(`https://ecms.insurance.gov.ph`) or a pasted API endpoint such as
+`https://ecms.insurance.gov.ph/TokenApi/generateTokenTwentyFourHours`; the app
+normalizes it to the server root automatically.
+
 ### ECMS ledger states
 
 | State | Meaning |

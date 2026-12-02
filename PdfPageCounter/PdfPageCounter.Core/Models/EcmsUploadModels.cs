@@ -7,7 +7,7 @@ namespace PdfPageCounter.Core.Models;
 /// </summary>
 public sealed class EcmsConnectionOptions
 {
-    public string BaseUrl { get; set; } = "https://ecmsuat.insurance.gov.ph";
+    public string BaseUrl { get; set; } = "https://ecms.insurance.gov.ph";
 
     public string ApiKey { get; set; } = string.Empty;
 
@@ -29,7 +29,7 @@ public sealed class EcmsConnectionOptions
     /// ECMS has no "list cabinets" endpoint, so the root of the remote tree is
     /// declared by the user. Names are separated by commas in settings.
     /// </summary>
-    public List<string> Cabinets { get; set; } = new() { "IC MANILA", "Records" };
+    public List<string> Cabinets { get; set; } = new() { "IC MANILA", "Records", "IC MANILA PROD" };
 
     public int Concurrency { get; set; } = 3;
 
@@ -38,6 +38,12 @@ public sealed class EcmsConnectionOptions
     public int RequestTimeoutSeconds { get; set; } = 120;
 
     public int UploadTimeoutSeconds { get; set; } = 300;
+
+    /// <summary>
+    /// How long a transient network failure keeps retrying before the file is
+    /// marked failed. Defaults to three minutes.
+    /// </summary>
+    public int RetryWindowSeconds { get; set; } = 180;
 
     public bool VerifyAfterUpload { get; set; } = true;
 
@@ -71,6 +77,7 @@ public sealed class EcmsConnectionOptions
         MaxFileMb = MaxFileMb,
         RequestTimeoutSeconds = RequestTimeoutSeconds,
         UploadTimeoutSeconds = UploadTimeoutSeconds,
+        RetryWindowSeconds = RetryWindowSeconds,
         VerifyAfterUpload = VerifyAfterUpload,
         PreserveDroppedFolderName = PreserveDroppedFolderName,
         AutoStartUpload = AutoStartUpload,

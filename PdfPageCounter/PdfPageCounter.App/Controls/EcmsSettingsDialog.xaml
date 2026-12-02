@@ -40,7 +40,7 @@
             <TextBlock x:Name="TokenHint" FontSize="11" TextWrapping="Wrap"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
-            <TextBox x:Name="BaseUrlBox" Header="ECMS base URL" PlaceholderText="https://ecmsuat.insurance.gov.ph" />
+            <TextBox x:Name="BaseUrlBox" Header="ECMS base URL" PlaceholderText="https://ecms.insurance.gov.ph" />
             <PasswordBox x:Name="ApiKeyBox" Header="API key" />
             <TextBox x:Name="ServiceNameBox" Header="Service name" />
             <PasswordBox x:Name="PasswordBox" Header="Service password" />
@@ -75,6 +75,12 @@
                            Header="Upload timeout (seconds)" Minimum="30" Maximum="3600"
                            SmallChange="30" LargeChange="60" SpinButtonPlacementMode="Compact" />
             </Grid>
+
+            <NumberBox x:Name="RetryWindowBox"
+                       Header="Network retry window (seconds)"
+                       Minimum="30" Maximum="600"
+                       SmallChange="30" LargeChange="60"
+                       SpinButtonPlacementMode="Compact" />
 
             <ToggleSwitch x:Name="VerifyToggle" Header="Verify uploads against ECMS"
                           OnContent="List the folder after upload" OffContent="Trust the upload response" />

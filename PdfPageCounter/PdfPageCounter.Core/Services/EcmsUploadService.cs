@@ -265,8 +265,12 @@ public sealed class EcmsUploadService
         await UpdateLedgerAsync(item, run, EcmsUploadStatus.Uploading, string.Empty, string.Empty, string.Empty, cancellationToken)
             .ConfigureAwait(false);
 
-        var maxAttempts = 3;
-        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        var retryWindow = TimeSpan.FromSeconds(Math.Max(30, Options.RetryWindowSeconds));
+        var retryDeadline = DateTime.UtcNow.Add(retryWindow);
+        var attempt = 0;
+        var folderRetryCount = 0;
+
+        while (true)
         {
             if (cancellationToken.IsCancellationRequested)
             {
@@ -274,6 +278,7 @@ public sealed class EcmsUploadService
                 return;
             }
 
+            attempt++;
             item.Attempts++;
             item.Progress = 0;
             var stopwatch = Stopwatch.StartNew();
@@ -363,10 +368,11 @@ public sealed class EcmsUploadService
                     reason.Contains("folder", StringComparison.OrdinalIgnoreCase) &&
                     reason.Contains("not exist", StringComparison.OrdinalIgnoreCase))
                 {
+                    folderRetryCount++;
                     _folderCache.TryRemove(item.Candidate.EcmsFolder, out _);
                     var retryFolder = await EnsureFolderCachedAsync(item.Candidate.EcmsFolder, cancellationToken)
                         .ConfigureAwait(false);
-                    if (retryFolder.Success && attempt < maxAttempts)
+                    if (retryFolder.Success && folderRetryCount < 3)
                     {
                         continue;
                     }
@@ -389,13 +395,29 @@ public sealed class EcmsUploadService
                     .ConfigureAwait(false);
                 return;
             }
-            catch (Exception ex) when (attempt < maxAttempts)
+            catch (Exception ex) when (IsTransientFailure(ex))
             {
                 stopwatch.Stop();
-                item.Message = $"Retrying after error: {ex.Message}";
+                var remaining = retryDeadline - DateTime.UtcNow;
+                if (remaining <= TimeSpan.Zero)
+                {
+                    var finalMessage =
+                        $"Network unavailable for {retryWindow.TotalMinutes:0} minute(s): {ex.Message}";
+                    await MarkFailedAsync(item, run, finalMessage, cancellationToken).ConfigureAwait(false);
+                    await AddEventAsync(
+                        item, run, EcmsUploadStatus.Failed, finalMessage, stopwatch.ElapsedMilliseconds, CancellationToken.None)
+                        .ConfigureAwait(false);
+                    return;
+                }
+
+                var delay = ComputeRetryDelay(attempt, remaining);
+                item.Status = EcmsUploadStatus.Uploading;
+                item.Progress = 0;
+                item.Message =
+                    $"Network error — retrying in {delay.TotalSeconds:0}s " +
+                    $"({remaining.Minutes:00}:{remaining.Seconds:00} remaining).";
                 RaiseItemChanged(item);
-                await Task.Delay(TimeSpan.FromSeconds(attempt == 1 ? 1 : 3), cancellationToken)
-                    .ConfigureAwait(false);
+                await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -406,6 +428,46 @@ public sealed class EcmsUploadService
                 return;
             }
         }
+    }
+
+    private static bool IsTransientFailure(Exception exception)
+    {
+        if (exception is FileNotFoundException or DirectoryNotFoundException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+
+        if (exception is EcmsApiException apiException)
+        {
+            var message = apiException.Message;
+            return message.Contains("Could not reach", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("timed out", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("timeout", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("non-JSON", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("HTTP 5", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("connection", StringComparison.OrdinalIgnoreCase) ||
+                   message.Contains("network", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return exception is HttpRequestException or
+            IOException or
+            System.Net.Sockets.SocketException or
+            TaskCanceledException;
+    }
+
+    private static TimeSpan ComputeRetryDelay(int attempt, TimeSpan remaining)
+    {
+        var seconds = attempt switch
+        {
+            <= 1 => 2,
+            2 => 5,
+            3 => 10,
+            4 => 20,
+            _ => 30,
+        };
+
+        var remainingSeconds = Math.Max(1, (int)remaining.TotalSeconds);
+        return TimeSpan.FromSeconds(Math.Min(seconds, remainingSeconds));
     }
 
     private async Task VerifyPreviouslyUploadedAsync(EcmsUploadRun run, CancellationToken cancellationToken)
