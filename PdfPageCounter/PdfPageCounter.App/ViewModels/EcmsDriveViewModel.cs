@@ -84,13 +84,13 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<EcmsRemoteFolderViewModel> RemoteRoots { get; } = new();
 
-    public ObservableCollection<EcmsQueueRow> Queue { get; } = new();
+    public List<EcmsQueueRow> Queue { get; } = new();
 
-    public ObservableCollection<EcmsQueueRow> VisibleQueue { get; } = new();
+    public RangeObservableCollection<EcmsQueueRow> VisibleQueue { get; } = new();
 
     public ObservableCollection<EcmsHistoryRow> History { get; } = new();
 
-    public ObservableCollection<EcmsRemoteDocumentRow> RemoteDocuments { get; } = new();
+    public RangeObservableCollection<EcmsRemoteDocumentRow> RemoteDocuments { get; } = new();
 
     public ObservableCollection<string> Warnings { get; } = new();
 
@@ -589,13 +589,15 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
             existing.PropertyChanged -= OnRemoteDocumentPropertyChanged;
         }
 
-        RemoteDocuments.Clear();
+        var rows = new List<EcmsRemoteDocumentRow>(documents.Count);
         foreach (var entry in documents)
         {
             var row = new EcmsRemoteDocumentRow(entry);
             row.PropertyChanged += OnRemoteDocumentPropertyChanged;
-            RemoteDocuments.Add(row);
+            rows.Add(row);
         }
+
+        RemoteDocuments.ReplaceAll(rows);
 
         HasRemoteDocuments = RemoteDocuments.Count > 0;
         _suppressDocumentSelection = true;
@@ -1036,14 +1038,16 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
 
     private void RebuildVisibleQueue()
     {
-        VisibleQueue.Clear();
+        var visible = new List<EcmsQueueRow>(Queue.Count);
         foreach (var row in Queue)
         {
             if (MatchesQueueFilter(row.Item))
             {
-                VisibleQueue.Add(row);
+                visible.Add(row);
             }
         }
+
+        VisibleQueue.ReplaceAll(visible);
     }
 
     private bool MatchesQueueFilter(EcmsUploadWorkItem item) => QueueFilter switch

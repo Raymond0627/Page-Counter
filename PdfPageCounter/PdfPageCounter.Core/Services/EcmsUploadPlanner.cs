@@ -26,6 +26,7 @@ public sealed class EcmsUploadPlanner
     {
         var items = new List<EcmsUploadWorkItem>(candidates.Count);
         var targets = new Dictionary<string, EcmsUploadWorkItem>(StringComparer.OrdinalIgnoreCase);
+        var snapshot = await _ledger.GetSnapshotAsync(cancellationToken).ConfigureAwait(false);
         var index = 0;
 
         foreach (var candidate in candidates)
@@ -43,14 +44,17 @@ public sealed class EcmsUploadPlanner
             };
             items.Add(item);
 
-            progress?.Report(new EcmsUploadProgress
+            if (index == 1 || index == candidates.Count || index % 100 == 0)
             {
-                Phase = "Checking",
-                Processed = index,
-                Total = candidates.Count,
-                CurrentFile = candidate.SourcePath,
-                Message = $"Checking {index:N0}/{candidates.Count:N0}",
-            });
+                progress?.Report(new EcmsUploadProgress
+                {
+                    Phase = "Checking",
+                    Processed = index,
+                    Total = candidates.Count,
+                    CurrentFile = candidate.SourcePath,
+                    Message = $"Checking {index:N0}/{candidates.Count:N0}",
+                });
+            }
 
             if (candidate.Size <= 0)
             {
@@ -82,11 +86,10 @@ public sealed class EcmsUploadPlanner
 
             targets[targetKey] = item;
 
-            var record = await _ledger.FindBySourceAsync(
+            var record = snapshot.FindBySource(
                 candidate.SourcePath,
                 candidate.Size,
-                candidate.LastWriteUtc,
-                cancellationToken).ConfigureAwait(false);
+                candidate.LastWriteUtc);
 
             if (record is not null &&
                 string.Equals(record.EcmsFolder, candidate.EcmsFolder, StringComparison.OrdinalIgnoreCase) &&
@@ -96,10 +99,9 @@ public sealed class EcmsUploadPlanner
                 continue;
             }
 
-            var byTarget = await _ledger.FindByTargetAsync(
+            var byTarget = snapshot.FindByTarget(
                 candidate.EcmsFolder,
-                candidate.FileName,
-                cancellationToken).ConfigureAwait(false);
+                candidate.FileName);
 
             if (byTarget is not null)
             {

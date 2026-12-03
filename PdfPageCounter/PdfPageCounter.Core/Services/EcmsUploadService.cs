@@ -144,6 +144,9 @@ public sealed class EcmsUploadService
                 continue;
             }
 
+            var newRecords = new List<EcmsUploadRecord>();
+            var newRecordItems = new List<EcmsUploadWorkItem>();
+
             foreach (var item in group)
             {
                 if (!existingNames.Contains(item.Candidate.FileName))
@@ -158,15 +161,42 @@ public sealed class EcmsUploadService
                 item.Message = "Already present in ECMS — skipped before upload.";
                 item.Remarks = string.Empty;
                 RaiseItemChanged(item);
-                await UpdateLedgerAsync(
-                    item,
-                    run,
-                    EcmsUploadStatus.AlreadyInEcms,
-                    "Found",
-                    item.Message,
-                    string.Empty,
-                    cancellationToken,
-                    computeHashIfMissing: false).ConfigureAwait(false);
+
+                if (item.LedgerId > 0)
+                {
+                    await UpdateLedgerAsync(
+                        item,
+                        run,
+                        EcmsUploadStatus.AlreadyInEcms,
+                        "Found",
+                        item.Message,
+                        string.Empty,
+                        cancellationToken,
+                        computeHashIfMissing: false).ConfigureAwait(false);
+                }
+                else
+                {
+                    // Batch the new rows per folder. Inserting one connection
+                    // per document would dominate the check time on large drops.
+                    newRecords.Add(CreateRecord(
+                        item,
+                        run,
+                        EcmsUploadStatus.AlreadyInEcms,
+                        "Found",
+                        item.Message,
+                        string.Empty,
+                        computeHashIfMissing: false));
+                    newRecordItems.Add(item);
+                }
+            }
+
+            if (newRecords.Count > 0)
+            {
+                var ids = await _ledger.UpsertManyAsync(newRecords, cancellationToken).ConfigureAwait(false);
+                for (var i = 0; i < ids.Count; i++)
+                {
+                    newRecordItems[i].LedgerId = ids[i];
+                }
             }
         }
     }
@@ -849,42 +879,14 @@ public sealed class EcmsUploadService
     {
         if (item.LedgerId == 0)
         {
-            var candidate = item.Candidate;
-            if (computeHashIfMissing &&
-                string.IsNullOrWhiteSpace(candidate.Sha256) &&
-                File.Exists(candidate.SourcePath))
-            {
-                try
-                {
-                    candidate.Sha256 = ContentHasher.Sha256File(candidate.SourcePath);
-                }
-                catch
-                {
-                    candidate.Sha256 = string.Empty;
-                }
-            }
-
-            var record = new EcmsUploadRecord
-            {
-                SourcePath = candidate.SourcePath,
-                SourceSize = candidate.Size,
-                SourceMtimeUtc = candidate.LastWriteUtc,
-                Sha256 = candidate.Sha256,
-                LocalRoot = candidate.SourceRoot,
-                RelativePath = candidate.RelativePath,
-                EcmsFolder = candidate.EcmsFolder,
-                FileName = candidate.FileName,
-                Status = status,
-                Verification = verification,
-                Remarks = remarks,
-                LastError = lastError,
-                Attempts = item.Attempts,
-                RunId = run.Id,
-                CreatedUtc = DateTime.UtcNow,
-                UpdatedUtc = DateTime.UtcNow,
-                UploadedUtc = item.UploadedUtc,
-                VerifiedUtc = item.VerifiedUtc,
-            };
+            var record = CreateRecord(
+                item,
+                run,
+                status,
+                verification,
+                remarks,
+                lastError,
+                computeHashIfMissing);
             item.LedgerId = await _ledger.UpsertAsync(record, cancellationToken).ConfigureAwait(false);
         }
         else
@@ -900,6 +902,53 @@ public sealed class EcmsUploadService
                 item.VerifiedUtc,
                 cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private static EcmsUploadRecord CreateRecord(
+        EcmsUploadWorkItem item,
+        EcmsUploadRun run,
+        EcmsUploadStatus status,
+        string verification,
+        string remarks,
+        string lastError,
+        bool computeHashIfMissing)
+    {
+        var candidate = item.Candidate;
+        if (computeHashIfMissing &&
+            string.IsNullOrWhiteSpace(candidate.Sha256) &&
+            File.Exists(candidate.SourcePath))
+        {
+            try
+            {
+                candidate.Sha256 = ContentHasher.Sha256File(candidate.SourcePath);
+            }
+            catch
+            {
+                candidate.Sha256 = string.Empty;
+            }
+        }
+
+        return new EcmsUploadRecord
+        {
+            SourcePath = candidate.SourcePath,
+            SourceSize = candidate.Size,
+            SourceMtimeUtc = candidate.LastWriteUtc,
+            Sha256 = candidate.Sha256,
+            LocalRoot = candidate.SourceRoot,
+            RelativePath = candidate.RelativePath,
+            EcmsFolder = candidate.EcmsFolder,
+            FileName = candidate.FileName,
+            Status = status,
+            Verification = verification,
+            Remarks = remarks,
+            LastError = lastError,
+            Attempts = item.Attempts,
+            RunId = run.Id,
+            CreatedUtc = DateTime.UtcNow,
+            UpdatedUtc = DateTime.UtcNow,
+            UploadedUtc = item.UploadedUtc,
+            VerifiedUtc = item.VerifiedUtc,
+        };
     }
 
     private async Task AddEventAsync(

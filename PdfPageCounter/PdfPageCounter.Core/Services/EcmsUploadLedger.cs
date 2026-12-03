@@ -147,7 +147,44 @@ public sealed class EcmsUploadLedger
     public Task<long> UpsertAsync(EcmsUploadRecord record, CancellationToken cancellationToken = default)
         => Task.Run(() => Upsert(record), cancellationToken);
 
+    /// <summary>
+    /// Inserts or updates several records inside one transaction. Used by the
+    /// pre-upload check when a large drop already exists in ECMS; opening one
+    /// SQLite connection per document would make checking needlessly slow.
+    /// </summary>
+    public Task<IReadOnlyList<long>> UpsertManyAsync(
+        IReadOnlyList<EcmsUploadRecord> records,
+        CancellationToken cancellationToken = default)
+        => Task.Run<IReadOnlyList<long>>(() =>
+        {
+            if (records.Count == 0)
+            {
+                return Array.Empty<long>();
+            }
+
+            var ids = new long[records.Count];
+            using var connection = OpenConnection();
+            using var transaction = connection.BeginTransaction();
+
+            for (var i = 0; i < records.Count; i++)
+            {
+                ids[i] = Upsert(records[i], connection, transaction);
+            }
+
+            transaction.Commit();
+            return ids;
+        }, cancellationToken);
+
     private long Upsert(EcmsUploadRecord record)
+    {
+        using var connection = OpenConnection();
+        return Upsert(record, connection, null);
+    }
+
+    private static long Upsert(
+        EcmsUploadRecord record,
+        SqliteConnection connection,
+        SqliteTransaction? transaction)
     {
         var now = DateTime.UtcNow;
         if (record.CreatedUtc == default)
@@ -157,8 +194,8 @@ public sealed class EcmsUploadLedger
 
         record.UpdatedUtc = now;
 
-        using var connection = OpenConnection();
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = """
             INSERT INTO uploads
                 (source_path, source_size, source_mtime_utc, sha256, local_root,
@@ -526,6 +563,31 @@ public sealed class EcmsUploadLedger
             }
 
             return rows;
+        }, cancellationToken);
+
+    /// <summary>
+    /// Loads the ledger once for bulk planning. Records are ordered newest-first
+    /// so the first entry for each source/target key is the current one.
+    /// </summary>
+    public Task<EcmsUploadLedgerSnapshot> GetSnapshotAsync(
+        CancellationToken cancellationToken = default)
+        => Task.Run(() =>
+        {
+            using var connection = OpenConnection();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT * FROM uploads
+                ORDER BY updated_utc DESC;
+                """;
+
+            var rows = new List<EcmsUploadRecord>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                rows.Add(ReadRecord(reader));
+            }
+
+            return EcmsUploadLedgerSnapshot.Create(rows);
         }, cancellationToken);
 
     public Task<IReadOnlyList<EcmsUploadRecord>> GetRunItemsAsync(
