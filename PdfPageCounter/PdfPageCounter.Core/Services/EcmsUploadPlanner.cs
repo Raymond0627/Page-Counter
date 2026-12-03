@@ -88,7 +88,9 @@ public sealed class EcmsUploadPlanner
                 candidate.LastWriteUtc,
                 cancellationToken).ConfigureAwait(false);
 
-            if (record is not null)
+            if (record is not null &&
+                string.Equals(record.EcmsFolder, candidate.EcmsFolder, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(record.FileName, candidate.FileName, StringComparison.OrdinalIgnoreCase))
             {
                 ApplyRecord(item, record, "Previous upload record found.");
                 continue;

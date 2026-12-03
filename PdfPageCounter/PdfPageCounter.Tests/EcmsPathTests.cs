@@ -40,6 +40,40 @@ public sealed class EcmsPathTests
     }
 
     [Fact]
+    public void SanitizeSegment_ShortensLongFolderNamesToEcmsLimit()
+    {
+        const string longName = "2017 BROKERS BILLING RECEIVING FOLDERS VOL 1 (OLD DRS) output";
+
+        var cleaned = EcmsPath.SanitizeSegment(longName);
+        var second = EcmsPath.SanitizeSegment(longName);
+
+        Assert.True(cleaned.Length <= EcmsPath.MaxFolderNameLength);
+        Assert.Equal(EcmsPath.MaxFolderNameLength, cleaned.Length);
+        Assert.Equal(cleaned, second);
+        Assert.StartsWith("2017 BROKERS BILLING", cleaned);
+    }
+
+    [Fact]
+    public void SanitizeSegment_LongNamesWithSamePrefixGetDifferentSuffixes()
+    {
+        var first = EcmsPath.SanitizeSegment(
+            "2017 BROKERS BILLING RECEIVING FOLDERS VOL 1 (OLD DRS) output");
+        var second = EcmsPath.SanitizeSegment(
+            "2017 BROKERS BILLING RECEIVING FOLDERS VOL 2 (OLD DRS) output");
+
+        Assert.True(first.Length <= EcmsPath.MaxFolderNameLength);
+        Assert.True(second.Length <= EcmsPath.MaxFolderNameLength);
+        Assert.NotEqual(first, second);
+    }
+
+    [Fact]
+    public void IsValid_RejectsFolderNamesLongerThanEcmsLimit()
+    {
+        Assert.False(EcmsPath.IsValid("IC MANILA / " + new string('A', 31)));
+        Assert.True(EcmsPath.IsValid("IC MANILA / " + new string('A', 30)));
+    }
+
+    [Fact]
     public void IsValid_RejectsBannedSegments()
     {
         Assert.True(EcmsPath.IsValid("IC MANILA / HUMAN RESOURCES"));

@@ -124,6 +124,40 @@ public sealed class EcmsUploadPlannerTests : IDisposable
         Assert.Equal(EcmsUploadStatus.Queued, item.Status);
     }
 
+    [Fact]
+    public async Task LedgerRecordWithOldTargetPath_DoesNotBlockNewTarget()
+    {
+        var file = Path.Combine(_root, "D.pdf");
+        await File.WriteAllTextAsync(file, "content");
+        var candidate = Scan(file);
+        var planner = new EcmsUploadPlanner(_ledger);
+        var options = Options();
+
+        await planner.PlanAsync([candidate], "run-1", options);
+
+        var record = new EcmsUploadRecord
+        {
+            SourcePath = file,
+            SourceSize = candidate.Size,
+            SourceMtimeUtc = candidate.LastWriteUtc,
+            Sha256 = ContentHasher.Sha256File(file),
+            LocalRoot = _root,
+            RelativePath = "D.pdf",
+            EcmsFolder = "IC MANILA / OLD FOLDER",
+            FileName = "D.pdf",
+            Status = EcmsUploadStatus.Verified,
+            Verification = "Verified",
+            Attempts = 1,
+            RunId = "run-1",
+        };
+        await _ledger.UpsertAsync(record);
+
+        var items = await planner.PlanAsync([candidate], "run-2", options);
+        var item = Assert.Single(items);
+        Assert.Equal(EcmsUploadDecision.Upload, item.Decision);
+        Assert.Equal(EcmsUploadStatus.Queued, item.Status);
+    }
+
     private EcmsUploadCandidate Scan(string file)
     {
         var result = new EcmsUploadScanner().Scan([file], "IC MANILA / DEPT", preserveRootFolderName: true);

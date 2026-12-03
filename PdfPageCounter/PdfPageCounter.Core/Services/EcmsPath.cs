@@ -1,15 +1,19 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
 namespace PdfPageCounter.Core.Services;
 
 /// <summary>
-/// Helpers for ECMS folder paths. ECMS uses " / " between path segments and
-/// rejects a documented set of characters in folder names. File names are left
-/// untouched; only folders are sanitised.
+/// Helpers for ECMS folder paths. ECMS uses " / " between path segments, rejects
+/// a documented set of characters in folder names, and limits each folder name
+/// to 30 characters. File names are left untouched; only folders are sanitised.
 /// </summary>
 public static class EcmsPath
 {
+    /// <summary>Maximum length accepted by the ECMS folder APIs.</summary>
+    public const int MaxFolderNameLength = 30;
+
     private const string BannedCharacters = "@&!#%'^*+[];,{}|:<>?~\\\"";
 
     private static readonly Regex AmpersandPattern = new(
@@ -117,7 +121,35 @@ public static class EcmsPath
         result = MultiSpacePattern.Replace(result, " ");
         result = MultiUnderscorePattern.Replace(result, "_");
         result = result.Trim().TrimEnd('.', ' ');
-        return result.Length == 0 ? "_" : result;
+        if (result.Length == 0)
+        {
+            return "_";
+        }
+
+        if (result.Length > MaxFolderNameLength)
+        {
+            // ECMS rejects folder names above 30 characters. Keep a readable
+            // prefix and append a stable short hash so two long names that
+            // share the same prefix cannot collide.
+            var hash = Convert.ToHexString(
+                SHA256.HashData(Encoding.UTF8.GetBytes(result)))[..6].ToLowerInvariant();
+            var suffix = "_" + hash;
+            var maxPrefix = MaxFolderNameLength - suffix.Length;
+            var prefix = result[..Math.Min(result.Length, maxPrefix)].TrimEnd(' ', '.', '_');
+            if (prefix.Length == 0)
+            {
+                prefix = "folder";
+            }
+
+            if (prefix.Length > maxPrefix)
+            {
+                prefix = prefix[..maxPrefix].TrimEnd(' ', '.', '_');
+            }
+
+            result = prefix.Length == 0 ? suffix.TrimStart('_') : prefix + suffix;
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -188,7 +220,7 @@ public static class EcmsPath
 
         foreach (var segment in normalized.Split(" / ", StringSplitOptions.None))
         {
-            if (segment.Length == 0 || segment is "." or "..")
+            if (segment.Length == 0 || segment.Length > MaxFolderNameLength || segment is "." or "..")
             {
                 return false;
             }
