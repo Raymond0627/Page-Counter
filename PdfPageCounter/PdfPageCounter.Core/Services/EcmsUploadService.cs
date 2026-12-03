@@ -78,7 +78,97 @@ public sealed class EcmsUploadService
 
         run.Items.AddRange(items);
         await _ledger.CreateRunAsync(run, cancellationToken).ConfigureAwait(false);
+        await PreflightExistingFilesAsync(run, cancellationToken).ConfigureAwait(false);
         return run;
+    }
+
+    /// <summary>
+    /// Lists each target ECMS folder once before uploading and marks filenames
+    /// that are already present as AlreadyInEcms. This avoids one rejected
+    /// upload request per existing document, especially when another laptop
+    /// previously uploaded the same network folder.
+    /// </summary>
+    private async Task PreflightExistingFilesAsync(
+        EcmsUploadRun run,
+        CancellationToken cancellationToken)
+    {
+        var candidates = run.Items
+            .Where(item => item.Decision is EcmsUploadDecision.Upload or EcmsUploadDecision.Retry)
+            .ToList();
+        if (candidates.Count == 0)
+        {
+            return;
+        }
+
+        var folders = candidates
+            .GroupBy(item => item.Candidate.EcmsFolder, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var folderIndex = 0;
+
+        foreach (var group in folders)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            folderIndex++;
+            ProgressChanged?.Invoke(new EcmsUploadProgress
+            {
+                Phase = "Checking ECMS",
+                Processed = folderIndex,
+                Total = folders.Count,
+                CurrentFile = group.Key,
+                Message = $"Checking ECMS folder {folderIndex:N0}/{folders.Count:N0}…",
+            });
+
+            IReadOnlyList<EcmsFolderEntry> entries;
+            try
+            {
+                entries = await _api.ListFolderAsync(group.Key, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                // Missing folder or a transient listing failure: let the normal
+                // upload path create/upload and handle any duplicate response.
+                continue;
+            }
+
+            var existingNames = entries
+                .Where(entry => entry.IsDocument)
+                .Select(entry => entry.Name)
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (existingNames.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (var item in group)
+            {
+                if (!existingNames.Contains(item.Candidate.FileName))
+                {
+                    continue;
+                }
+
+                item.Decision = EcmsUploadDecision.AlreadyInEcms;
+                item.Status = EcmsUploadStatus.AlreadyInEcms;
+                item.Progress = 100;
+                item.Verification = "Found";
+                item.Message = "Already present in ECMS — skipped before upload.";
+                item.Remarks = string.Empty;
+                RaiseItemChanged(item);
+                await UpdateLedgerAsync(
+                    item,
+                    run,
+                    EcmsUploadStatus.AlreadyInEcms,
+                    "Found",
+                    item.Message,
+                    string.Empty,
+                    cancellationToken,
+                    computeHashIfMissing: false).ConfigureAwait(false);
+            }
+        }
     }
 
     public EcmsUploadRun CreateRetryRun(
@@ -754,12 +844,15 @@ public sealed class EcmsUploadService
         string verification,
         string remarks,
         string lastError,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool computeHashIfMissing = true)
     {
         if (item.LedgerId == 0)
         {
             var candidate = item.Candidate;
-            if (string.IsNullOrWhiteSpace(candidate.Sha256) && File.Exists(candidate.SourcePath))
+            if (computeHashIfMissing &&
+                string.IsNullOrWhiteSpace(candidate.Sha256) &&
+                File.Exists(candidate.SourcePath))
             {
                 try
                 {

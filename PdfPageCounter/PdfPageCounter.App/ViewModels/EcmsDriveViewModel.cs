@@ -854,6 +854,10 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
             HasRun = _run.Items.Count > 0;
             UpdateCounts();
             StatusText = BuildPreparedStatus(_run);
+            if (_run.AlreadyInEcmsCount > 0)
+            {
+                await RefreshHistoryAsync();
+            }
         }
         catch (OperationCanceledException)
         {
