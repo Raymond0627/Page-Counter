@@ -18,6 +18,7 @@ namespace PdfPageCounter_App;
 public sealed partial class MainPage : Page
 {
     private readonly MainViewModel _viewModel;
+    private readonly UpdateService _updateService = new();
 
     // Suppresses the theme handler while the radio buttons are initialized from
     // the saved theme, so startup does not re-save settings.
@@ -46,6 +47,7 @@ public sealed partial class MainPage : Page
         };
         UpdateCardColumnVisibilities();
         _applyingInitialTheme = false;
+        Loaded += MainPage_Loaded;
     }
 
     private void UpdateCardColumnVisibilities()
@@ -748,4 +750,17 @@ public sealed partial class MainPage : Page
             await _viewModel.EcmsDrive.ReloadSettingsAndConnectAsync();
         }
     }
+
+    private async void MainPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= MainPage_Loaded;
+        await _updateService.CheckOnStartupAsync(XamlRoot, IsAppBusy);
+    }
+
+    private async void CheckForUpdatesButton_Click(object sender, RoutedEventArgs e)
+    {
+        await _updateService.CheckManuallyAsync(XamlRoot, IsAppBusy);
+    }
+
+    private bool IsAppBusy() => _viewModel.Summary.IsScanning || _viewModel.EcmsDrive.IsBusy;
 }

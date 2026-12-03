@@ -131,6 +131,24 @@ The base URL field accepts either the server root
 `https://ecms.insurance.gov.ph/TokenApi/generateTokenTwentyFourHours`; the app
 normalizes it to the server root automatically.
 
+## Automatic updates
+
+The app checks the latest public GitHub release at startup (toggle in Settings)
+and from **Check for updates now**.
+
+- If a newer version exists, it shows the version and release notes.
+- **Download & install** downloads the installer, verifies its size and GitHub
+  SHA-256 digest when available, then closes the app, runs the installer
+  silently with administrator permission and restarts the app.
+- **Later** postpones that exact version for 24 hours.
+- **Release page** opens the latest release so the installer can be downloaded
+  manually.
+- Skipping a version does not prevent a later release from being offered; the
+  app always asks GitHub for the latest release.
+- Windows shows a UAC prompt because the app installs under Program Files.
+- Update downloads and the updater log are under
+  `%LOCALAPPDATA%\LumeedPcount\updates`.
+
 ### ECMS ledger states
 
 | State | Meaning |

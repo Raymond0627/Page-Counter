@@ -80,6 +80,20 @@ public sealed class AppSettings
 
     /// <summary>DPAPI-protected JSON containing the ECMS API key and password.</summary>
     public string EcmsCredentialsCipher { get; set; } = string.Empty;
+
+    // ---------------- Updates ----------------
+
+    /// <summary>Check the public GitHub release feed when the app starts.</summary>
+    public bool CheckForUpdatesOnStartup { get; set; } = true;
+
+    /// <summary>Last successful update check.</summary>
+    public DateTime? LastUpdateCheckUtc { get; set; }
+
+    /// <summary>Version the user chose to postpone.</summary>
+    public string SkippedUpdateVersion { get; set; } = string.Empty;
+
+    /// <summary>When the user postponed that version.</summary>
+    public DateTime? SkippedUpdateAtUtc { get; set; }
 }
 
 /// <summary>
@@ -91,7 +105,7 @@ public sealed class AppSettings
 public sealed class SettingsStore
 {
     /// <summary>Current settings schema version. Bump when a migration is added.</summary>
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -218,6 +232,7 @@ public sealed class SettingsStore
                     "Downloads");
             }
 
+            settings.SkippedUpdateVersion ??= string.Empty;
             settings.SettingsVersion = CurrentVersion;
             Save(settings);
         }

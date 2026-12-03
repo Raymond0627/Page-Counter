@@ -23,6 +23,18 @@ public sealed partial class SettingsViewModel : ObservableObject
         MatchPageCount = saved.MatchPageCount;
         MatchFileSize = saved.MatchFileSize;
         AutoRescanAfterIsolate = saved.AutoRescanAfterIsolate;
+        CheckForUpdatesOnStartup = saved.CheckForUpdatesOnStartup;
+    }
+
+    public string CurrentVersionText
+    {
+        get
+        {
+            var version = typeof(App).Assembly.GetName().Version;
+            return version is null
+                ? "Current version unknown"
+                : $"Current version {version.Major}.{version.Minor}.{Math.Max(0, version.Build)}";
+        }
     }
 
     [ObservableProperty]
@@ -49,6 +61,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _autoRescanAfterIsolate = true;
 
+    [ObservableProperty]
+    private bool _checkForUpdatesOnStartup = true;
+
     partial void OnShowDuplicateCountChanged(bool value) => Save();
 
     partial void OnShowUniquePageCountChanged(bool value) => Save();
@@ -65,6 +80,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnAutoRescanAfterIsolateChanged(bool value) => Save();
 
+    partial void OnCheckForUpdatesOnStartupChanged(bool value) => Save();
+
     private void Save()
     {
         var settings = _store.Load();
@@ -76,6 +93,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.MatchPageCount = MatchPageCount;
         settings.MatchFileSize = MatchFileSize;
         settings.AutoRescanAfterIsolate = AutoRescanAfterIsolate;
+        settings.CheckForUpdatesOnStartup = CheckForUpdatesOnStartup;
         _store.Save(settings);
     }
 }

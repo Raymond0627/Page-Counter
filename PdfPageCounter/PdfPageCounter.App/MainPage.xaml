@@ -2042,6 +2042,17 @@
                                     IsEnabled="{Binding EcmsDrive.CanChangeSettings}" />
                         </StackPanel>
 
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Updates" Style="{StaticResource SettingsSectionHeaderStyle}" />
+                            <TextBlock Text="{Binding Settings.CurrentVersionText}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <ToggleSwitch Header="Check for updates on startup"
+                                          IsOn="{Binding Settings.CheckForUpdatesOnStartup, Mode=TwoWay}"
+                                          OnContent="Checks the latest GitHub release"
+                                          OffContent="Manual checks only" />
+                            <Button Content="Check for updates now" Click="CheckForUpdatesButton_Click" />
+                        </StackPanel>
+
                     </StackPanel>
                 </ScrollViewer>
             </TabViewItem>
