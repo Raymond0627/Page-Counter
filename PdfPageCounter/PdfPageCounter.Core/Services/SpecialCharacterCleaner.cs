@@ -9,14 +9,38 @@ namespace PdfPageCounter.Core.Services;
 ///   ñ  ->  n
 ///   Ñ  ->  N
 /// When special-character removal is enabled, apostrophes are removed and other
-/// punctuation (for example - , ( ) #) becomes a space. Letters, numbers,
-/// spaces, underscores, periods and the extension are kept. Only the filename
-/// stem is touched; the extension is kept as-is.
+/// punctuation (for example - , ( ) #) becomes a space. When one-PDF-extension
+/// cleanup is enabled, names such as report.pdf.pdf and report.docx.pdf become
+/// report.pdf. Letters, numbers, spaces, underscores, periods and the final
+/// extension are kept. Only the filename stem is touched.
 /// </summary>
 public static class SpecialCharacterCleaner
 {
     /// <summary>Longest filename we will emit, including the extension.</summary>
     public const int MaxFileNameLength = 240;
+
+    /// <summary>
+    /// Extensions that are commonly left in front of the final .pdf when a
+    /// document was exported or signed. Only these are removed; dots that are
+    /// part of the title (for example "No. 27-2005" or "A.Ababat") are kept.
+    /// </summary>
+    private static readonly string[] ExtraDocumentExtensions =
+    [
+        ".pdf",
+        ".docx",
+        ".doc",
+        ".pptx",
+        ".ppt",
+        ".xlsx",
+        ".xls",
+        ".rtf",
+        ".txt",
+        ".jpg",
+        ".jpeg",
+        ".png",
+        ".tif",
+        ".tiff",
+    ];
 
     private static readonly Regex AmpersandPattern = new(
         @"[ \t]*&[ \t]*",
@@ -64,7 +88,10 @@ public static class SpecialCharacterCleaner
     }
 
     /// <summary>Cleans a complete PDF filename while preserving its extension.</summary>
-    public static string CleanFileName(string fileName, bool removeSpecialCharacters = false)
+    public static string CleanFileName(
+        string fileName,
+        bool removeSpecialCharacters = false,
+        bool leaveOnePdfExtension = false)
     {
         if (string.IsNullOrWhiteSpace(fileName))
         {
@@ -73,6 +100,12 @@ public static class SpecialCharacterCleaner
 
         var extension = Path.GetExtension(fileName);
         var stem = Path.GetFileNameWithoutExtension(fileName);
+        if (leaveOnePdfExtension &&
+            extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            stem = RemoveExtraDocumentExtensions(stem);
+        }
+
         var cleaned = CleanStem(stem, removeSpecialCharacters);
 
         if (string.IsNullOrWhiteSpace(cleaned))
@@ -94,5 +127,27 @@ public static class SpecialCharacterCleaner
         }
 
         return cleaned + extension;
+    }
+
+    private static string RemoveExtraDocumentExtensions(string stem)
+    {
+        var result = stem;
+        var changed = true;
+        while (changed)
+        {
+            changed = false;
+            foreach (var extension in ExtraDocumentExtensions)
+            {
+                if (result.Length > extension.Length &&
+                    result.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+                {
+                    result = result[..^extension.Length];
+                    changed = true;
+                    break;
+                }
+            }
+        }
+
+        return result;
     }
 }

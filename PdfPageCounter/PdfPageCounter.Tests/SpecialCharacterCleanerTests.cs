@@ -60,6 +60,33 @@ public class SpecialCharacterCleanerTests
             SpecialCharacterCleaner.CleanFileName("Agent's - Advisory (10-2017) Final.pdf", removeSpecialCharacters: true));
     }
 
+    [Theory]
+    [InlineData("A.pdf.pdf", "A.pdf")]
+    [InlineData("A.docx.pdf", "A.pdf")]
+    [InlineData("A.doc.pdf", "A.pdf")]
+    [InlineData("A.pptx.pdf", "A.pdf")]
+    [InlineData("A.PDF.pdf", "A.pdf")]
+    [InlineData("A.docx.docx.pdf", "A.pdf")]
+    [InlineData("A.docx.PDF", "A.PDF")]
+    [InlineData("A.pdf", "A.pdf")]
+    [InlineData("A.2024.pdf", "A.2024.pdf")]
+    [InlineData("Memo_A.Ababat.pdf", "Memo_A.Ababat.pdf")]
+    public void CleanFileName_LeavesOnePdfExtension(string input, string expected)
+    {
+        Assert.Equal(expected, SpecialCharacterCleaner.CleanFileName(input, leaveOnePdfExtension: true));
+    }
+
+    [Fact]
+    public void CleanFileName_RemovesSpecialCharactersAndExtraExtensions()
+    {
+        Assert.Equal(
+            "Agents Report.pdf",
+            SpecialCharacterCleaner.CleanFileName(
+                "Agent's Report.docx.pdf",
+                removeSpecialCharacters: true,
+                leaveOnePdfExtension: true));
+    }
+
     [Fact]
     public void CleanFileName_TruncatesVeryLongNames()
     {

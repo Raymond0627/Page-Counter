@@ -56,6 +56,9 @@ public sealed partial class CleanNamesViewModel : ObservableObject
     private bool _removeSpecialCharacters = true;
 
     [ObservableProperty]
+    private bool _leaveOnePdfExtension = true;
+
+    [ObservableProperty]
     private string _statusText = string.Empty;
 
     [ObservableProperty]
@@ -147,11 +150,23 @@ public sealed partial class CleanNamesViewModel : ObservableObject
 
     partial void OnRemoveSpecialCharactersChanged(bool value)
     {
-        if (HasResults && !IsBusy)
+        InvalidatePreview("Special-character rule changed — scan again to refresh the preview.");
+    }
+
+    partial void OnLeaveOnePdfExtensionChanged(bool value)
+    {
+        InvalidatePreview("Extension rule changed — scan again to refresh the preview.");
+    }
+
+    private void InvalidatePreview(string message)
+    {
+        if (!HasResults || IsBusy)
         {
-            CanRename = false;
-            StatusText = "Cleanup rule changed — scan again to refresh the preview.";
+            return;
         }
+
+        CanRename = false;
+        StatusText = message;
     }
 
     public void BrowseSelected(string? folderPath)
@@ -227,7 +242,8 @@ public sealed partial class CleanNamesViewModel : ObservableObject
                 path,
                 cts.Token,
                 progress,
-                RemoveSpecialCharacters));
+                RemoveSpecialCharacters,
+                LeaveOnePdfExtension));
             var canUndo = await Task.Run(() => _service.HasUndo(path));
 
             await _dispatcher.EnqueueAsync(() =>

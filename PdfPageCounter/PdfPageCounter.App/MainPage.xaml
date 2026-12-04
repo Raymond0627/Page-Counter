@@ -484,11 +484,16 @@
                             <TextBlock Grid.Column="1" TextWrapping="Wrap"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                        Text="Rules:  &amp; → and   ·   ñ → n   ·   Ñ → N   ·   PDF filenames only; folder names are not changed." />
-                            <CheckBox Grid.Column="2" VerticalAlignment="Center"
-                                      Content="Remove special characters"
-                                      IsChecked="{Binding CleanNames.RemoveSpecialCharacters, Mode=TwoWay}"
-                                      IsEnabled="{Binding CleanNames.CanScan}"
-                                      ToolTipService.ToolTip="Removes apostrophes and replaces - , ( ) # and other punctuation with a space." />
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                <CheckBox Content="Leave one .pdf extension"
+                                          IsChecked="{Binding CleanNames.LeaveOnePdfExtension, Mode=TwoWay}"
+                                          IsEnabled="{Binding CleanNames.CanScan}"
+                                          ToolTipService.ToolTip="Turns report.pdf.pdf and report.docx.pdf into report.pdf." />
+                                <CheckBox Content="Remove special characters"
+                                          IsChecked="{Binding CleanNames.RemoveSpecialCharacters, Mode=TwoWay}"
+                                          IsEnabled="{Binding CleanNames.CanScan}"
+                                          ToolTipService.ToolTip="Removes apostrophes and replaces - , ( ) # and other punctuation with a space." />
+                            </StackPanel>
                         </Grid>
                     </Border>
 

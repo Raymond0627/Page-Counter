@@ -58,6 +58,39 @@ public sealed class PdfRenamePlannerTests : IDisposable
     }
 
     [Fact]
+    public void BuildPlan_LeavesOnePdfExtension()
+    {
+        File.WriteAllText(Path.Combine(_root, "Policy.docx.pdf"), "one");
+        File.WriteAllText(Path.Combine(_root, "Annex.pdf.pdf"), "two");
+
+        var plan = new PdfRenamePlanner().BuildPlan(_root);
+
+        Assert.Contains(plan.Candidates, c =>
+            c.CurrentName == "Policy.docx.pdf" &&
+            c.FinalName == "Policy.pdf" &&
+            c.Status == RenameItemStatus.Ready);
+        Assert.Contains(plan.Candidates, c =>
+            c.CurrentName == "Annex.pdf.pdf" &&
+            c.FinalName == "Annex.pdf" &&
+            c.Status == RenameItemStatus.Ready);
+    }
+
+    [Fact]
+    public void BuildPlan_DoubleExtensionCollisionGetsSuffix()
+    {
+        File.WriteAllText(Path.Combine(_root, "Policy.pdf"), "one");
+        File.WriteAllText(Path.Combine(_root, "Policy.docx.pdf"), "two");
+
+        var plan = new PdfRenamePlanner().BuildPlan(_root);
+
+        var changing = Assert.Single(plan.Candidates.Where(c => c.CurrentName == "Policy.docx.pdf"));
+        Assert.Equal(RenameItemStatus.ConflictResolved, changing.Status);
+        Assert.Equal("Policy_1.pdf", changing.FinalName);
+        Assert.Contains(plan.Candidates, c =>
+            c.CurrentName == "Policy.pdf" && c.Status == RenameItemStatus.NoChange);
+    }
+
+    [Fact]
     public void BuildPlan_CanPreserveSpecialCharacters()
     {
         var path = Path.Combine(_root, "Agent's Policy.pdf");

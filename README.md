@@ -9,6 +9,8 @@ renames files in place:
 - `&` → `and`
 - `ñ` → `n`
 - `Ñ` → `N`
+- With **Leave one .pdf extension** enabled (default), `report.pdf.pdf`,
+  `report.docx.pdf` and similar exported names become `report.pdf`.
 - With **Remove special characters** enabled (default), apostrophes are removed
   and other punctuation such as `-`, `,`, `(`, `)` and `#` becomes a space.
   Letters, numbers, spaces, underscores and periods are kept.
