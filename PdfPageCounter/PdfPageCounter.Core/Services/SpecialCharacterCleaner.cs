@@ -8,8 +8,10 @@ namespace PdfPageCounter.Core.Services;
 ///   &amp;  ->  and
 ///   ñ  ->  n
 ///   Ñ  ->  N
-/// Everything else is preserved. Only the filename stem is touched; the
-/// extension is kept as-is.
+/// When special-character removal is enabled, apostrophes are removed and other
+/// punctuation (for example - , ( ) #) becomes a space. Letters, numbers,
+/// spaces, underscores, periods and the extension are kept. Only the filename
+/// stem is touched; the extension is kept as-is.
 /// </summary>
 public static class SpecialCharacterCleaner
 {
@@ -20,12 +22,20 @@ public static class SpecialCharacterCleaner
         @"[ \t]*&[ \t]*",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+    private static readonly Regex ApostrophePattern = new(
+        "['\u2018\u2019\u02BC]",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly Regex SpecialCharacterPattern = new(
+        @"[^\p{L}\p{M}\p{N}\s_.]",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
     private static readonly Regex MultiSpacePattern = new(
         @"[ \t]{2,}",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     /// <summary>Cleans a filename stem (no directory, no extension).</summary>
-    public static string CleanStem(string stem)
+    public static string CleanStem(string stem, bool removeSpecialCharacters = false)
     {
         if (string.IsNullOrEmpty(stem))
         {
@@ -37,6 +47,16 @@ public static class SpecialCharacterCleaner
         var result = stem.Normalize(NormalizationForm.FormC);
         result = result.Replace('ñ', 'n').Replace('Ñ', 'N');
         result = AmpersandPattern.Replace(result, " and ");
+
+        if (removeSpecialCharacters)
+        {
+            // Apostrophes are dropped without leaving a gap ("Agent's" ->
+            // "Agents"); other punctuation is replaced by a space so the words
+            // on either side stay readable ("10-2017,OnLine" -> "10 2017 OnLine").
+            result = ApostrophePattern.Replace(result, string.Empty);
+            result = SpecialCharacterPattern.Replace(result, " ");
+        }
+
         result = MultiSpacePattern.Replace(result, " ");
         result = result.Trim();
         result = result.TrimEnd('.', ' ');
@@ -44,7 +64,7 @@ public static class SpecialCharacterCleaner
     }
 
     /// <summary>Cleans a complete PDF filename while preserving its extension.</summary>
-    public static string CleanFileName(string fileName)
+    public static string CleanFileName(string fileName, bool removeSpecialCharacters = false)
     {
         if (string.IsNullOrWhiteSpace(fileName))
         {
@@ -53,7 +73,7 @@ public static class SpecialCharacterCleaner
 
         var extension = Path.GetExtension(fileName);
         var stem = Path.GetFileNameWithoutExtension(fileName);
-        var cleaned = CleanStem(stem);
+        var cleaned = CleanStem(stem, removeSpecialCharacters);
 
         if (string.IsNullOrWhiteSpace(cleaned))
         {

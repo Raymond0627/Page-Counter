@@ -9,6 +9,9 @@ renames files in place:
 - `&` → `and`
 - `ñ` → `n`
 - `Ñ` → `N`
+- With **Remove special characters** enabled (default), apostrophes are removed
+  and other punctuation such as `-`, `,`, `(`, `)` and `#` becomes a space.
+  Letters, numbers, spaces, underscores and periods are kept.
 
 Folder names are not changed. Non-PDF files are skipped and listed in the
 report. Same-folder collisions get a `_1`, `_2`, ... suffix; identical content is

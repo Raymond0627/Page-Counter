@@ -29,8 +29,8 @@ public sealed partial class CleanNameRow : ObservableObject
 
 /// <summary>
 /// Drives the Clean Names tab: scans a folder tree for loose PDFs, previews
-/// &amp; -> and and ñ -> n changes, applies them in place, and can undo the
-/// latest run.
+/// &amp; -> and, ñ -> n and optional special-character removal, applies them in
+/// place, and can undo the latest run.
 /// </summary>
 public sealed partial class CleanNamesViewModel : ObservableObject
 {
@@ -51,6 +51,9 @@ public sealed partial class CleanNamesViewModel : ObservableObject
 
     [ObservableProperty]
     private string _folderPath = string.Empty;
+
+    [ObservableProperty]
+    private bool _removeSpecialCharacters = true;
 
     [ObservableProperty]
     private string _statusText = string.Empty;
@@ -142,6 +145,15 @@ public sealed partial class CleanNamesViewModel : ObservableObject
         OnPropertyChanged(nameof(ReportFolderPath));
     }
 
+    partial void OnRemoveSpecialCharactersChanged(bool value)
+    {
+        if (HasResults && !IsBusy)
+        {
+            CanRename = false;
+            StatusText = "Cleanup rule changed — scan again to refresh the preview.";
+        }
+    }
+
     public void BrowseSelected(string? folderPath)
     {
         if (!string.IsNullOrWhiteSpace(folderPath))
@@ -211,7 +223,11 @@ public sealed partial class CleanNamesViewModel : ObservableObject
                 });
             });
 
-            var plan = await Task.Run(() => _planner.BuildPlan(path, cts.Token, progress));
+            var plan = await Task.Run(() => _planner.BuildPlan(
+                path,
+                cts.Token,
+                progress,
+                RemoveSpecialCharacters));
             var canUndo = await Task.Run(() => _service.HasUndo(path));
 
             await _dispatcher.EnqueueAsync(() =>

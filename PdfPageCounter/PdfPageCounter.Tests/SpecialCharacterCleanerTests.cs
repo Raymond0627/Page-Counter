@@ -33,9 +33,31 @@ public class SpecialCharacterCleanerTests
     }
 
     [Fact]
-    public void CleanFileName_KeepsOtherPunctuation()
+    public void CleanFileName_KeepsOtherPunctuationWhenSpecialRemovalIsOff()
     {
         Assert.Equal("Policy (2024), #1.pdf", SpecialCharacterCleaner.CleanFileName("Policy (2024), #1.pdf"));
+    }
+
+    [Theory]
+    [InlineData("Agent's Walkin Exams.pdf", "Agents Walkin Exams.pdf")]
+    [InlineData("Advisory re IC's Entrance Gate.pdf", "Advisory re ICs Entrance Gate.pdf")]
+    [InlineData("Advisory No. 10-2017,OnLine.pdf", "Advisory No. 10 2017 OnLine.pdf")]
+    [InlineData("Policy (2024), #1.pdf", "Policy 2024 1.pdf")]
+    [InlineData("A&B Proposal.pdf", "A and B Proposal.pdf")]
+    [InlineData("Señor's Policy.pdf", "Senors Policy.pdf")]
+    [InlineData("Report_Name-2024.pdf", "Report_Name 2024.pdf")]
+    [InlineData("Dashed - Name.pdf", "Dashed Name.pdf")]
+    public void CleanFileName_RemovesSpecialCharacters(string input, string expected)
+    {
+        Assert.Equal(expected, SpecialCharacterCleaner.CleanFileName(input, removeSpecialCharacters: true));
+    }
+
+    [Fact]
+    public void CleanFileName_SpecialRemovalCollapsesGaps()
+    {
+        Assert.Equal(
+            "Agents Advisory 10 2017 Final.pdf",
+            SpecialCharacterCleaner.CleanFileName("Agent's - Advisory (10-2017) Final.pdf", removeSpecialCharacters: true));
     }
 
     [Fact]

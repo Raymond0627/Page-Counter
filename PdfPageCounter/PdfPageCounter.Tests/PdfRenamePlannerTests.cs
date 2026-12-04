@@ -44,6 +44,33 @@ public sealed class PdfRenamePlannerTests : IDisposable
     }
 
     [Fact]
+    public void BuildPlan_RemovesSpecialCharactersForEcms()
+    {
+        var path = Path.Combine(_root, "Agent's Advisory No. 10-2017,OnLine (Final).pdf");
+        File.WriteAllText(path, "content");
+
+        var plan = new PdfRenamePlanner().BuildPlan(_root);
+
+        var candidate = Assert.Single(plan.Candidates);
+        Assert.Equal("Agents Advisory No. 10 2017 OnLine Final.pdf", candidate.ProposedName);
+        Assert.Equal("Agents Advisory No. 10 2017 OnLine Final.pdf", candidate.FinalName);
+        Assert.Equal(RenameItemStatus.Ready, candidate.Status);
+    }
+
+    [Fact]
+    public void BuildPlan_CanPreserveSpecialCharacters()
+    {
+        var path = Path.Combine(_root, "Agent's Policy.pdf");
+        File.WriteAllText(path, "content");
+
+        var plan = new PdfRenamePlanner().BuildPlan(_root, removeSpecialCharacters: false);
+
+        var candidate = Assert.Single(plan.Candidates);
+        Assert.Equal("Agent's Policy.pdf", candidate.ProposedName);
+        Assert.Equal(RenameItemStatus.NoChange, candidate.Status);
+    }
+
+    [Fact]
     public void BuildPlan_KeepsCleanFileAndSkipsNonPdf()
     {
         File.WriteAllText(Path.Combine(_root, "Clean.pdf"), "clean");

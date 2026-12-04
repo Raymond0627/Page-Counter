@@ -15,7 +15,8 @@ public sealed class PdfRenamePlanner
     public RenamePlan BuildPlan(
         string rootPath,
         CancellationToken cancellationToken = default,
-        IProgress<RenameProgress>? progress = null)
+        IProgress<RenameProgress>? progress = null,
+        bool removeSpecialCharacters = true)
     {
         var root = Path.GetFullPath(rootPath);
         if (!Directory.Exists(root))
@@ -89,7 +90,9 @@ public sealed class PdfRenamePlanner
                             continue;
                         }
 
-                        var proposed = SpecialCharacterCleaner.CleanFileName(file.Name);
+                        var proposed = SpecialCharacterCleaner.CleanFileName(
+                            file.Name,
+                            removeSpecialCharacters);
                         directoryCandidates.Add(new RenameCandidate
                         {
                             SourcePath = file.FullName,
