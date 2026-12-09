@@ -399,6 +399,66 @@ public sealed partial class MainPage : Page
         });
     }
 
+    private async void FlattenBrowseSourceButton_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new FolderPicker();
+        picker.FileTypeFilter.Add("*");
+
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainAppWindow!);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+
+        var folder = await picker.PickSingleFolderAsync();
+        if (folder != null)
+        {
+            _viewModel.Flatten.SourceFolder = folder.Path;
+        }
+    }
+
+    private async void FlattenBrowseDestinationButton_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new FolderPicker();
+        picker.FileTypeFilter.Add("*");
+
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainAppWindow!);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+
+        var folder = await picker.PickSingleFolderAsync();
+        if (folder != null)
+        {
+            _viewModel.Flatten.DestinationFolder = folder.Path;
+        }
+    }
+
+    private async void FlattenStartButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_viewModel.Flatten.CanStart)
+        {
+            return;
+        }
+
+        var destination = _viewModel.Flatten.DestinationFolder;
+        var dialog = new ContentDialog
+        {
+            Title = "Flatten PDFs for ECMS",
+            Content = $"Create a new copy at:{Environment.NewLine}{destination}" +
+                      Environment.NewLine + Environment.NewLine +
+                      "PDFs with forms or signatures will be flattened into page images. " +
+                      "The source folder is not changed. Visible signatures remain, but the " +
+                      "original digital signature will no longer be cryptographically valid." +
+                      Environment.NewLine + Environment.NewLine +
+                      "Continue?",
+            PrimaryButtonText = "Start",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await _viewModel.Flatten.StartCommand.ExecuteAsync(null);
+        }
+    }
+
     private async void RenumberBrowseButton_Click(object sender, RoutedEventArgs e)
     {
         var picker = new FolderPicker();

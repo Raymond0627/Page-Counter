@@ -20,6 +20,23 @@ report. Same-folder collisions get a `_1`, `_2`, ... suffix; identical content i
 flagged as a duplicate instead of overwritten. The latest run can be undone from
 the tab.
 
+## Flatten
+
+The **Flatten** tab creates a new copy of a folder next to the source and
+flattens PDFs for ECMS:
+
+- Unchecked **Flatten every PDF**: only PDFs with forms, signatures, object
+  streams or xref streams are flattened.
+- Checked: every PDF in the folder tree is flattened.
+- **Copy non-PDF files** keeps the rest of the folder complete.
+- The visible page, annotations and signature stamp are rendered at 300 DPI.
+- The new PDF has no AcroForm, signature fields, object streams or xref
+  streams, so ECMS no longer rejects it structurally.
+- The source folder is never modified.
+- The original digital signature is no longer cryptographically valid after
+  flattening, even though the visible signature remains.
+- The run can be cancelled; failed PDFs are kept as original copies and listed.
+
 ## Final Folder
 
 The **Final Folder** tab reads `IC_MANILA_Folder_Mapping.xlsx` and publishes

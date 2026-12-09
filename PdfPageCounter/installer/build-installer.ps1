@@ -81,6 +81,16 @@ if (-not $SkipPublish) {
         --self-contained true `
         -o $stagingDir
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE." }
+
+    # The SkiaSharp/PDFium NuGet packages ship a very large native PDB that is
+    # not needed by the installed app. Keep the installer size reasonable.
+    foreach ($pdbName in @('libSkiaSharp.pdb', 'pdfium.pdb', 'SkiaSharp.pdb')) {
+        $pdb = Join-Path $stagingDir $pdbName
+        if (Test-Path -LiteralPath $pdb) {
+            Remove-Item -LiteralPath $pdb -Force
+            Write-Host "==> Removed $pdbName from staging"
+        }
+    }
 }
 
 foreach ($required in @($stagingDir)) {

@@ -47,6 +47,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public CleanNamesViewModel CleanNames { get; }
 
+    public FlattenViewModel Flatten { get; }
+
     public DocCountViewModel Renumber { get; }
 
     public FinalFolderViewModel FinalFolder { get; }
@@ -98,6 +100,7 @@ public sealed partial class MainViewModel : ObservableObject
         Boxes = new BoxCountViewModel(dispatcher, _pageCounter);
         Unzip = new BatchUnzipViewModel(dispatcher);
         CleanNames = new CleanNamesViewModel(dispatcher);
+        Flatten = new FlattenViewModel(dispatcher);
         Renumber = new DocCountViewModel(dispatcher);
         FinalFolder = new FinalFolderViewModel(dispatcher);
         NoPdf = new NoPdfFoldersViewModel(dispatcher);
