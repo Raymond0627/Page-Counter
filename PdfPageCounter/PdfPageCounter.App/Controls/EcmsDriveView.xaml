@@ -75,7 +75,15 @@
                     <TreeView.ItemTemplate>
                         <DataTemplate x:DataType="vm:EcmsRemoteFolderViewModel">
                             <TreeViewItem ItemsSource="{x:Bind Children}"
+                                          AutomationProperties.Name="{x:Bind Name}"
                                           ToolTipService.ToolTip="{x:Bind Tooltip}">
+                                <TreeViewItem.ContextFlyout>
+                                    <MenuFlyout>
+                                        <MenuFlyoutItem Text="Copy all paths"
+                                                        Click="CopyAllPathsMenuItem_Click"
+                                                        Tag="{x:Bind}" />
+                                    </MenuFlyout>
+                                </TreeViewItem.ContextFlyout>
                                 <StackPanel Orientation="Horizontal" Spacing="7">
                                     <FontIcon Glyph="&#xE8B7;" FontSize="13" Foreground="#D89B2B" />
                                     <TextBlock Text="{x:Bind Name}"

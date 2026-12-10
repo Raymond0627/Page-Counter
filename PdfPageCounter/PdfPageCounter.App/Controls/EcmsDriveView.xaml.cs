@@ -75,6 +75,17 @@ public sealed partial class EcmsDriveView : UserControl
         }
     }
 
+    private async void CopyAllPathsMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null ||
+            sender is not MenuFlyoutItem { Tag: EcmsRemoteFolderViewModel node })
+        {
+            return;
+        }
+
+        await ViewModel.CopyAllFolderPathsAsync(node);
+    }
+
     // --------------------------------------------------------------------
     // Drop handling
     // --------------------------------------------------------------------

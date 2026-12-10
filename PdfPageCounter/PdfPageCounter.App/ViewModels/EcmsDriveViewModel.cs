@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using PdfPageCounter.Core.Models;
 using PdfPageCounter.Core.Services;
 using PdfPageCounter_App.Services;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace PdfPageCounter_App.ViewModels;
 
@@ -465,6 +466,126 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
         finally
         {
             node.IsLoading = false;
+        }
+    }
+
+    /// <summary>
+    /// Copies every folder path under the selected tree node, including folders
+    /// that have not been expanded yet. The visible tree is not required to be
+    /// fully loaded; missing branches are read from ECMS as needed.
+    /// </summary>
+    public async Task CopyAllFolderPathsAsync(
+        EcmsRemoteFolderViewModel node,
+        CancellationToken cancellationToken = default)
+    {
+        if (node.IsPlaceholder)
+        {
+            return;
+        }
+
+        if (_client is null)
+        {
+            SetError("Connect to ECMS before copying folder paths.");
+            return;
+        }
+
+        ClearError();
+        StatusText = $"Collecting folder paths under {node.Path}…";
+        var paths = new List<string>();
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var queue = new Queue<EcmsRemoteFolderViewModel>();
+        queue.Enqueue(node);
+        var failedFolders = 0;
+
+        try
+        {
+            while (queue.Count > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var current = queue.Dequeue();
+                if (!visited.Add(current.Path))
+                {
+                    continue;
+                }
+
+                paths.Add(current.Path);
+                if (paths.Count % 25 == 0)
+                {
+                    StatusText = $"Collecting folder paths… {paths.Count:N0} found";
+                }
+
+                if (current.IsLoaded)
+                {
+                    foreach (var child in current.Children.Where(child => !child.IsPlaceholder))
+                    {
+                        queue.Enqueue(child);
+                    }
+
+                    continue;
+                }
+
+                IReadOnlyList<EcmsFolderEntry> entries;
+                try
+                {
+                    entries = await _client.ListFolderAsync(current.Path, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    failedFolders++;
+                    AddWarning($"Could not list {current.Path}: {ex.Message}");
+                    continue;
+                }
+
+                foreach (var folder in entries
+                             .Where(entry => entry.IsFolder)
+                             .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase))
+                {
+                    var childPath = EcmsPath.Combine(current.Path, folder.Name);
+                    if (!visited.Contains(childPath))
+                    {
+                        queue.Enqueue(new EcmsRemoteFolderViewModel(folder.Name, childPath));
+                    }
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Copy folder paths cancelled.";
+            return;
+        }
+
+        if (paths.Count == 0)
+        {
+            SetError("No folder paths found.");
+            return;
+        }
+
+        paths.Sort(StringComparer.OrdinalIgnoreCase);
+        var text = string.Join(
+            Environment.NewLine,
+            paths.Select(path => path.Replace(" / ", "/", StringComparison.Ordinal)));
+
+        try
+        {
+            var package = new DataPackage();
+            package.SetText(text);
+            Clipboard.SetContent(package);
+        }
+        catch (Exception ex)
+        {
+            SetError($"Could not copy folder paths: {ex.Message}");
+            return;
+        }
+
+        StatusText = $"Copied {paths.Count:N0} folder path(s) to the clipboard.";
+        if (failedFolders > 0)
+        {
+            AddWarning($"{failedFolders:N0} folder(s) could not be listed; " +
+                       "the paths that were available were copied.");
         }
     }
 
