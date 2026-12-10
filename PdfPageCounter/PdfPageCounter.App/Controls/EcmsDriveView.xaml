@@ -82,6 +82,14 @@
                                         <MenuFlyoutItem Text="Copy all paths"
                                                         Click="CopyAllPathsMenuItem_Click"
                                                         Tag="{x:Bind}" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Text="Delete all files…"
+                                                        Click="DeleteAllFilesMenuItem_Click"
+                                                        Tag="{x:Bind}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE74D;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
                                     </MenuFlyout>
                                 </TreeViewItem.ContextFlyout>
                                 <StackPanel Orientation="Horizontal" Spacing="7">
@@ -611,5 +619,42 @@
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
         </Border>
+
+        <!-- Folder operation loading screen -->
+        <Grid Grid.ColumnSpan="3"
+              Canvas.ZIndex="200"
+              Background="#99000000"
+              Visibility="{Binding IsFolderOperationRunning, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Border Width="460"
+                    Padding="24"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    CornerRadius="12"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1">
+                <StackPanel Spacing="12">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <ProgressRing Width="24" Height="24" IsActive="True"
+                                      Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
+                        <TextBlock Text="{Binding FolderOperationTitle}"
+                                   FontSize="17" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                    <ProgressBar IsIndeterminate="True" />
+                    <TextBlock Text="{Binding FolderOperationText}"
+                               TextWrapping="Wrap"
+                               FontSize="13"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Text="This can take a while for large folder trees. Do not close the app."
+                               TextWrapping="Wrap"
+                               FontSize="11"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Button Content="Cancel"
+                            HorizontalAlignment="Right"
+                            Command="{Binding CancelFolderOperationCommand}" />
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>

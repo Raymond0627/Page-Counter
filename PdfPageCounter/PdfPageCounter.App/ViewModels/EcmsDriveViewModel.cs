@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -50,6 +51,8 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
     private EcmsUploadService? _service;
     private EcmsReportImporter? _importer;
     private CancellationTokenSource? _cts;
+
+    private CancellationTokenSource? _folderOperationCts;
     private EcmsUploadRun? _run;
     private DispatcherQueueTimer? _reportWatchTimer;
     private DateTime? _reportWatchAfterUtc;
@@ -152,6 +155,15 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private bool _isLoadingDocuments;
+
+    [ObservableProperty]
+    private bool _isFolderOperationRunning;
+
+    [ObservableProperty]
+    private string _folderOperationTitle = string.Empty;
+
+    [ObservableProperty]
+    private string _folderOperationText = string.Empty;
 
     [ObservableProperty]
     private bool _hasRemoteDocuments;
@@ -472,7 +484,7 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Copies every folder path under the selected tree node, including folders
     /// that have not been expanded yet. The visible tree is not required to be
-    /// fully loaded; missing branches are read from ECMS as needed.
+    /// fully loaded; missing branches are read from ECMS with limited parallelism.
     /// </summary>
     public async Task CopyAllFolderPathsAsync(
         EcmsRemoteFolderViewModel node,
@@ -489,45 +501,224 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (!BeginFolderOperation(
+                "Copying folder paths",
+                $"Collecting folder paths under {node.Path}…"))
+        {
+            return;
+        }
+
         ClearError();
         StatusText = $"Collecting folder paths under {node.Path}…";
-        var paths = new List<string>();
-        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var queue = new Queue<EcmsRemoteFolderViewModel>();
-        queue.Enqueue(node);
+        var paths = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
         var failedFolders = 0;
+        using var gate = new SemaphoreSlim(6);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            _folderOperationCts!.Token);
+        var token = linked.Token;
 
         try
         {
-            while (queue.Count > 0)
+            async Task WalkAsync(EcmsRemoteFolderViewModel current)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                var current = queue.Dequeue();
-                if (!visited.Add(current.Path))
+                token.ThrowIfCancellationRequested();
+                if (!paths.TryAdd(current.Path, 0))
                 {
-                    continue;
+                    return;
                 }
 
-                paths.Add(current.Path);
-                if (paths.Count % 25 == 0)
+                var found = paths.Count;
+                if (found == 1 || found % 25 == 0)
                 {
-                    StatusText = $"Collecting folder paths… {paths.Count:N0} found";
+                    _dispatcher.TryEnqueue(() =>
+                        FolderOperationText = $"Collecting folder paths… {found:N0} found");
                 }
 
+                var children = new List<EcmsRemoteFolderViewModel>();
                 if (current.IsLoaded)
                 {
-                    foreach (var child in current.Children.Where(child => !child.IsPlaceholder))
+                    children.AddRange(current.Children.Where(child => !child.IsPlaceholder));
+                }
+                else
+                {
+                    await gate.WaitAsync(token);
+                    try
                     {
-                        queue.Enqueue(child);
-                    }
+                        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+                        IReadOnlyList<EcmsFolderEntry> entries;
+                        try
+                        {
+                            entries = await _client.ListFolderAsync(current.Path, timeout.Token);
+                        }
+                        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+                        {
+                            Interlocked.Increment(ref failedFolders);
+                            _dispatcher.TryEnqueue(() =>
+                                AddWarning($"Timed out listing {current.Path}."));
+                            return;
+                        }
 
-                    continue;
+                        foreach (var folder in entries
+                                     .Where(entry => entry.IsFolder)
+                                     .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase))
+                        {
+                            var childPath = EcmsPath.Combine(current.Path, folder.Name);
+                            children.Add(new EcmsRemoteFolderViewModel(folder.Name, childPath));
+                        }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        Interlocked.Increment(ref failedFolders);
+                        _dispatcher.TryEnqueue(() =>
+                            AddWarning($"Could not list {current.Path}: {ex.Message}"));
+                        return;
+                    }
+                    finally
+                    {
+                        gate.Release();
+                    }
+                }
+
+                await Task.WhenAll(children.Select(WalkAsync));
+            }
+
+            await WalkAsync(node);
+
+            if (paths.IsEmpty)
+            {
+                SetError("No folder paths found.");
+                return;
+            }
+
+            var ordered = paths.Keys
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var text = string.Join(
+                Environment.NewLine,
+                ordered.Select(path => path.Replace(" / ", "/", StringComparison.Ordinal)));
+
+            try
+            {
+                var package = new DataPackage();
+                package.SetText(text);
+                Clipboard.SetContent(package);
+            }
+            catch (Exception ex)
+            {
+                SetError($"Could not copy folder paths: {ex.Message}");
+                return;
+            }
+
+            StatusText = $"Copied {ordered.Count:N0} folder path(s) to the clipboard.";
+            FolderOperationText = $"Copied {ordered.Count:N0} folder path(s).";
+            if (failedFolders > 0)
+            {
+                AddWarning($"{failedFolders:N0} folder(s) could not be listed; " +
+                           "the paths that were available were copied.");
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Copy folder paths cancelled.";
+        }
+        catch (Exception ex)
+        {
+            SetError($"Could not copy folder paths: {ex.Message}");
+        }
+        finally
+        {
+            EndFolderOperation();
+        }
+    }
+
+    /// <summary>
+    /// Deletes every document under the selected folder and all of its
+    /// subfolders. Folder objects stay in place; documents go to ECMS trash.
+    /// </summary>
+    public async Task DeleteAllFilesAsync(
+        EcmsRemoteFolderViewModel node,
+        CancellationToken cancellationToken = default)
+    {
+        if (node.IsPlaceholder)
+        {
+            return;
+        }
+
+        if (_client is null)
+        {
+            SetError("Connect to ECMS before deleting files.");
+            return;
+        }
+
+        if (IsBusy)
+        {
+            SetError("Wait for the current ECMS operation to finish before deleting files.");
+            return;
+        }
+
+        if (!BeginFolderOperation(
+                "Deleting all files",
+                $"Scanning {node.Path}…"))
+        {
+            return;
+        }
+
+        ClearError();
+        StatusText = $"Deleting files under {node.Path}…";
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long deleted = 0;
+        long failed = 0;
+        long scannedFolders = 0;
+        using var gate = new SemaphoreSlim(3);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            _folderOperationCts!.Token);
+        var token = linked.Token;
+
+        try
+        {
+            EnsureLedger();
+
+            async Task WalkAsync(EcmsRemoteFolderViewModel current)
+            {
+                token.ThrowIfCancellationRequested();
+                if (!visited.Add(current.Path))
+                {
+                    return;
+                }
+
+                var foldersScanned = Interlocked.Increment(ref scannedFolders);
+                if (foldersScanned == 1 || foldersScanned % 10 == 0)
+                {
+                    _dispatcher.TryEnqueue(() =>
+                        FolderOperationText =
+                            $"Deleting… {Interlocked.Read(ref deleted):N0} file(s) deleted · " +
+                            $"{foldersScanned:N0} folder(s) scanned");
                 }
 
                 IReadOnlyList<EcmsFolderEntry> entries;
+                await gate.WaitAsync(token);
                 try
                 {
-                    entries = await _client.ListFolderAsync(current.Path, cancellationToken);
+                    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    timeout.CancelAfter(TimeSpan.FromSeconds(30));
+                    try
+                    {
+                        entries = await _client.ListFolderAsync(current.Path, timeout.Token);
+                    }
+                    catch (OperationCanceledException) when (!token.IsCancellationRequested)
+                    {
+                        Interlocked.Increment(ref failed);
+                        _dispatcher.TryEnqueue(() =>
+                            AddWarning($"Timed out listing {current.Path}."));
+                        return;
+                    }
                 }
                 catch (OperationCanceledException)
                 {
@@ -535,57 +726,127 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
                 }
                 catch (Exception ex)
                 {
-                    failedFolders++;
-                    AddWarning($"Could not list {current.Path}: {ex.Message}");
-                    continue;
+                    Interlocked.Increment(ref failed);
+                    _dispatcher.TryEnqueue(() =>
+                        AddWarning($"Could not list {current.Path}: {ex.Message}"));
+                    return;
+                }
+                finally
+                {
+                    gate.Release();
                 }
 
-                foreach (var folder in entries
-                             .Where(entry => entry.IsFolder)
-                             .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase))
+                foreach (var document in entries.Where(entry => entry.IsDocument))
                 {
-                    var childPath = EcmsPath.Combine(current.Path, folder.Name);
-                    if (!visited.Contains(childPath))
+                    token.ThrowIfCancellationRequested();
+                    try
                     {
-                        queue.Enqueue(new EcmsRemoteFolderViewModel(folder.Name, childPath));
+                        await gate.WaitAsync(token);
+                        EcmsDeleteResult result;
+                        try
+                        {
+                            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                            timeout.CancelAfter(TimeSpan.FromSeconds(60));
+                            try
+                            {
+                                result = await _client.DeleteDocumentAsync(
+                                    current.Path,
+                                    document.Name,
+                                    timeout.Token);
+                            }
+                            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+                            {
+                                Interlocked.Increment(ref failed);
+                                _dispatcher.TryEnqueue(() =>
+                                    AddWarning($"{document.Name}: timed out deleting."));
+                                continue;
+                            }
+                        }
+                        finally
+                        {
+                            gate.Release();
+                        }
+
+                        if (!result.Success)
+                        {
+                            Interlocked.Increment(ref failed);
+                            _dispatcher.TryEnqueue(() =>
+                                AddWarning($"{document.Name}: " +
+                                           $"{(result.Reason.Length > 0 ? result.Reason : result.Message)}"));
+                            continue;
+                        }
+
+                        var totalDeleted = Interlocked.Increment(ref deleted);
+                        if (_ledger is not null)
+                        {
+                            await _ledger.MarkDeletedAsync(current.Path, document.Name);
+                        }
+
+                        if (totalDeleted % 10 == 0)
+                        {
+                            _dispatcher.TryEnqueue(() =>
+                                FolderOperationText =
+                                    $"Deleting… {totalDeleted:N0} file(s) deleted · " +
+                                    $"{foldersScanned:N0} folder(s) scanned");
+                        }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        Interlocked.Increment(ref failed);
+                        _dispatcher.TryEnqueue(() =>
+                            AddWarning($"{document.Name}: {ex.Message}"));
                     }
                 }
+
+                var children = entries
+                    .Where(entry => entry.IsFolder)
+                    .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(entry => new EcmsRemoteFolderViewModel(
+                        entry.Name,
+                        EcmsPath.Combine(current.Path, entry.Name)))
+                    .ToList();
+
+                await Task.WhenAll(children.Select(WalkAsync));
+            }
+
+            await WalkAsync(node);
+
+            StatusText = failed == 0
+                ? $"Deleted {deleted:N0} file(s) in {scannedFolders:N0} folder(s)."
+                : $"Deleted {deleted:N0} file(s); {failed:N0} failed.";
+            FolderOperationText = StatusText;
+            if (failed > 0)
+            {
+                AddWarning($"{failed:N0} file(s) or folder(s) could not be processed.");
             }
         }
         catch (OperationCanceledException)
         {
-            StatusText = "Copy folder paths cancelled.";
-            return;
-        }
-
-        if (paths.Count == 0)
-        {
-            SetError("No folder paths found.");
-            return;
-        }
-
-        paths.Sort(StringComparer.OrdinalIgnoreCase);
-        var text = string.Join(
-            Environment.NewLine,
-            paths.Select(path => path.Replace(" / ", "/", StringComparison.Ordinal)));
-
-        try
-        {
-            var package = new DataPackage();
-            package.SetText(text);
-            Clipboard.SetContent(package);
+            StatusText = $"Delete cancelled — {deleted:N0} file(s) deleted.";
         }
         catch (Exception ex)
         {
-            SetError($"Could not copy folder paths: {ex.Message}");
-            return;
+            SetError($"Could not delete the files: {ex.Message}");
+        }
+        finally
+        {
+            EndFolderOperation();
         }
 
-        StatusText = $"Copied {paths.Count:N0} folder path(s) to the clipboard.";
-        if (failedFolders > 0)
+        try
         {
-            AddWarning($"{failedFolders:N0} folder(s) could not be listed; " +
-                       "the paths that were available were copied.");
+            if (IsConnected && !string.IsNullOrWhiteSpace(DestinationPath))
+            {
+                await LoadRemoteDocumentsAsync();
+            }
+        }
+        catch
+        {
+            // The deletion result is already reported.
         }
     }
 
@@ -1078,6 +1339,18 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
 
         StatusText = "Cancelling…";
         _cts?.Cancel();
+    }
+
+    [RelayCommand]
+    private void CancelFolderOperation()
+    {
+        if (!IsFolderOperationRunning)
+        {
+            return;
+        }
+
+        FolderOperationText = "Cancelling…";
+        _folderOperationCts?.Cancel();
     }
 
     [RelayCommand]
@@ -1856,6 +2129,28 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
         RaiseWarningState();
     }
 
+    private bool BeginFolderOperation(string title, string text)
+    {
+        if (IsFolderOperationRunning)
+        {
+            return false;
+        }
+
+        _folderOperationCts?.Dispose();
+        _folderOperationCts = new CancellationTokenSource();
+        FolderOperationTitle = title;
+        FolderOperationText = text;
+        IsFolderOperationRunning = true;
+        return true;
+    }
+
+    private void EndFolderOperation()
+    {
+        IsFolderOperationRunning = false;
+        _folderOperationCts?.Dispose();
+        _folderOperationCts = null;
+    }
+
     private void RaiseWarningState()
     {
         OnPropertyChanged(nameof(HasWarnings));
@@ -1972,6 +2267,8 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
             StopReportWatch();
             _cts?.Cancel();
             _cts?.Dispose();
+            _folderOperationCts?.Cancel();
+            _folderOperationCts?.Dispose();
             _client?.Dispose();
         }
         catch

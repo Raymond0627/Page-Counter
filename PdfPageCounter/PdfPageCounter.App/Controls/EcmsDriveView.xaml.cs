@@ -86,6 +86,36 @@ public sealed partial class EcmsDriveView : UserControl
         await ViewModel.CopyAllFolderPathsAsync(node);
     }
 
+    private async void DeleteAllFilesMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null ||
+            sender is not MenuFlyoutItem { Tag: EcmsRemoteFolderViewModel node })
+        {
+            return;
+        }
+
+        var dialog = new ContentDialog
+        {
+            Title = "Delete all files",
+            Content = $"Delete every document under:{Environment.NewLine}{node.Path}" +
+                      Environment.NewLine + Environment.NewLine +
+                      "This includes every document in all subfolders. The folders themselves " +
+                      "stay in place, but the documents go to the ECMS trash. " +
+                      "This cannot be undone from this app." +
+                      Environment.NewLine + Environment.NewLine +
+                      "Continue?",
+            PrimaryButtonText = "Delete all files",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await ViewModel.DeleteAllFilesAsync(node);
+        }
+    }
+
     // --------------------------------------------------------------------
     // Drop handling
     // --------------------------------------------------------------------
