@@ -44,6 +44,11 @@ public sealed class UpdateService
     {
         try
         {
+            if (App.AccessControl.IsBlocked)
+            {
+                return;
+            }
+
             var settings = _store.Load();
             if (!settings.CheckForUpdatesOnStartup)
             {
@@ -87,6 +92,11 @@ public sealed class UpdateService
 
     public async Task CheckManuallyAsync(XamlRoot xamlRoot, Func<bool> isBusy)
     {
+        if (App.AccessControl.IsBlocked)
+        {
+            return;
+        }
+
         if (isBusy())
         {
             await ShowMessageAsync(
@@ -128,6 +138,11 @@ public sealed class UpdateService
 
     private async Task PromptAsync(AppUpdateInfo update, XamlRoot xamlRoot, Func<bool> isBusy)
     {
+        if (App.AccessControl.IsBlocked)
+        {
+            return;
+        }
+
         if (_promptOpen)
         {
             return;
@@ -209,6 +224,11 @@ public sealed class UpdateService
 
     private async Task DownloadAndInstallAsync(AppUpdateInfo update, XamlRoot xamlRoot, Func<bool> isBusy)
     {
+        if (App.AccessControl.IsBlocked)
+        {
+            return;
+        }
+
         if (isBusy())
         {
             await ShowMessageAsync(

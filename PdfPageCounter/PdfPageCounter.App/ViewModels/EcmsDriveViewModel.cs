@@ -336,6 +336,11 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task ConnectAsync()
     {
+        if (App.AccessControl.IsBlocked)
+        {
+            return;
+        }
+
         if (!IsConfigured)
         {
             SetError("Configure the ECMS connection first.");
@@ -1195,6 +1200,11 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (App.AccessControl.IsBlocked)
+        {
+            return;
+        }
+
         if (IsBusy)
         {
             SetError("An upload or connection is already running. Wait for it to finish or cancel it.");
@@ -1268,6 +1278,11 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task StartUploadAsync()
     {
+        if (App.AccessControl.IsBlocked)
+        {
+            return;
+        }
+
         if (IsBusy || _run is null || _service is null)
         {
             return;
@@ -1339,6 +1354,25 @@ public sealed partial class EcmsDriveViewModel : ObservableObject, IDisposable
 
         StatusText = "Cancelling…";
         _cts?.Cancel();
+    }
+
+    /// <summary>
+    /// Cancels an active ECMS operation when the remote lock arrives. The
+    /// overlay blocks all new drag/drop, connect and upload actions.
+    /// </summary>
+    public void SuspendForLock()
+    {
+        if (IsBusy)
+        {
+            StatusText = "Cancelling — application locked.";
+            _cts?.Cancel();
+        }
+
+        if (IsFolderOperationRunning)
+        {
+            FolderOperationText = "Cancelling — application locked.";
+            _folderOperationCts?.Cancel();
+        }
     }
 
     [RelayCommand]

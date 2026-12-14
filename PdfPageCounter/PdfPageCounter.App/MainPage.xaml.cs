@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using PdfPageCounter.Core.Models;
+using PdfPageCounter.Core.Services;
 using PdfPageCounter_App.Controls;
 using PdfPageCounter_App.Services;
 using PdfPageCounter_App.ViewModels;
@@ -814,7 +815,33 @@ public sealed partial class MainPage : Page
     private async void MainPage_Loaded(object sender, RoutedEventArgs e)
     {
         Loaded -= MainPage_Loaded;
+
+        // Wait for the access check so the startup update prompt cannot appear
+        // over the control-plane screen. If verification is still pending after
+        // the timeout, skip the automatic prompt; the user can check manually.
+        var firstCheck = App.AccessControl.WaitForFirstCheckAsync();
+        var timeout = Task.Delay(TimeSpan.FromSeconds(15));
+        if (await Task.WhenAny(firstCheck, timeout) != firstCheck)
+        {
+            return;
+        }
+
+        if (App.AccessControl.Status != AccessStatus.Unlocked)
+        {
+            return;
+        }
+
         await _updateService.CheckOnStartupAsync(XamlRoot, IsAppBusy);
+    }
+
+    /// <summary>
+    /// Called by the window when a remote lock or verification failure arrives.
+    /// Cancels the running scan and ECMS work immediately.
+    /// </summary>
+    public void SuspendForLock()
+    {
+        _viewModel.SuspendForLock();
+        _viewModel.EcmsDrive.SuspendForLock();
     }
 
     private async void CheckForUpdatesButton_Click(object sender, RoutedEventArgs e)

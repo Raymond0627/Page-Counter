@@ -158,6 +158,11 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task ScanAsync()
     {
+        if (App.AccessControl.IsBlocked)
+        {
+            return;
+        }
+
         if (Summary.IsScanning)
         {
             return;
@@ -189,6 +194,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async Task RunScanAsync(string path)
     {
+        if (App.AccessControl.IsBlocked)
+        {
+            return;
+        }
+
         BeginNewScan(path);
         var cts = _cts!;
 
@@ -260,6 +270,20 @@ public sealed partial class MainViewModel : ObservableObject
             _cancelRequested = true;
             _cts.Cancel();
             Summary.ProgressText = "Cancelling…";
+        }
+    }
+
+    /// <summary>
+    /// Cancels a running scan when the remote lock arrives. Called from the
+    /// window's access overlay; no new work can start while it is visible.
+    /// </summary>
+    public void SuspendForLock()
+    {
+        if (Summary.IsScanning && _cts is not null)
+        {
+            _cancelRequested = true;
+            _cts.Cancel();
+            Summary.ProgressText = "Cancelling — application locked.";
         }
     }
 

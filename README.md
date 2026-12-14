@@ -171,6 +171,24 @@ and from **Check for updates now**.
 - Update downloads and the updater log are under
   `%LOCALAPPDATA%\LumeedPcount\updates`.
 
+## Remote access control (kill switch)
+
+Starting with 1.8.0, Pcount verifies its access status with the Lumeed Control
+Firebase project (`control-app-a4535`) at launch and every 5 minutes.
+
+- **Internet is required at launch.** If the status cannot be verified, the app
+  shows an “Unable to verify access” screen with **Check again** and does not
+  allow any work.
+- If an administrator locks the app, the next check shows a full-screen lock,
+  cancels a running scan or ECMS upload, and disables every tab.
+- Unlocking clears the lock automatically; no reinstall is needed.
+- If the app is already running and the network drops, up to three consecutive
+  checks (about 15 minutes) are tolerated so a brief Wi-Fi blip does not stop a
+  working session. After that the app blocks until access can be verified.
+- The check log is written to `%LOCALAPPDATA%\LumeedPcount\access.log`.
+- The admin page for the switch lives at `admin.html` on the Lumeed Central
+  Portal and uses Firebase email/password sign-in.
+
 ### ECMS ledger states
 
 | State | Meaning |

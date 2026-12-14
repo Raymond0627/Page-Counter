@@ -29,6 +29,9 @@ public partial class App : Application
 
     /// <summary>Application-wide theme manager.</summary>
     public static ThemeService ThemeManager { get; } = new(new SettingsStore());
+
+    /// <summary>Remote application lock / access control service.</summary>
+    public static AppControlService AccessControl { get; private set; } = null!;
     
     /// <summary>
     /// Initializes the singleton application object.  This is the first line of authored code
@@ -66,6 +69,11 @@ public partial class App : Application
         {
             // Run one-time settings migrations before any UI reads the settings.
             new SettingsStore().Migrate();
+
+            // Create the access service before the window so the first frame
+            // already shows the "checking access" screen.
+            AccessControl = new AppControlService(
+                Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
 
             _window = new MainWindow();
             MainAppWindow = _window;

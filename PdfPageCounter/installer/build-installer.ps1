@@ -45,6 +45,16 @@ $isccCandidates = @(
     "${env:ProgramFiles(x86)}\Inno Setup 5\ISCC.exe"
 )
 
+# Keep the installer filename/version in sync with the app project unless the
+# caller explicitly overrides it.
+if (-not $Version) {
+    $versionMatch = Select-String -LiteralPath $appProj -Pattern '<Version>([^<]+)</Version>' |
+        Select-Object -First 1
+    if ($versionMatch) {
+        $Version = $versionMatch.Matches[0].Groups[1].Value
+    }
+}
+
 function Find-Dotnet {
     $cmd = Get-Command dotnet -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
