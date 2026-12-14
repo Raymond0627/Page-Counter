@@ -31,13 +31,15 @@ public readonly record struct AccessGateChange(AccessStatus Previous, AccessStat
 /// <summary>
 /// Pure state machine for the remote kill switch. Internet is required at
 /// launch, so an initial failure immediately moves to <see cref="AccessStatus.Unverified"/>.
-/// While the app is already running, a short run of failures is tolerated so a
-/// Wi-Fi blip does not instantly lock a working session; three consecutive
-/// failures (roughly 15 minutes at the polling interval) block the app.
+/// While the app is already running, continuous verification failures are
+/// tolerated for <see cref="FailureGrace"/> so a brief Wi-Fi blip does not
+/// instantly lock a working session. Polling speed is controlled separately by
+/// the remote <c>pollSeconds</c> setting and does not change this grace window.
 /// </summary>
 public sealed class AccessGate
 {
-    public const int FailureThreshold = 3;
+    /// <summary>How long a running session can go without a successful check.</summary>
+    public static readonly TimeSpan FailureGrace = TimeSpan.FromMinutes(5);
 
     public const string DefaultLockMessage =
         "This application has been temporarily locked by Lumeed IT. " +
@@ -46,6 +48,8 @@ public sealed class AccessGate
     public const string VerificationMessage =
         "Lumeed Pcount could not verify its access status. " +
         "Connect to the internet and try again.";
+
+    private DateTimeOffset? _firstFailureAtUtc;
 
     public AccessStatus Status { get; private set; } = AccessStatus.Verifying;
 
@@ -59,6 +63,7 @@ public sealed class AccessGate
     {
         var previous = Status;
         ConsecutiveFailures = 0;
+        _firstFailureAtUtc = null;
 
         if (state.Locked)
         {
@@ -74,7 +79,9 @@ public sealed class AccessGate
         return new AccessGateChange(previous, Status);
     }
 
-    public AccessGateChange ApplyFailure(string? error)
+    public AccessGateChange ApplyFailure(
+        string? error,
+        DateTimeOffset? now = null)
     {
         var previous = Status;
 
@@ -85,9 +92,14 @@ public sealed class AccessGate
             return new AccessGateChange(previous, Status);
         }
 
+        var current = now ?? DateTimeOffset.UtcNow;
+        _firstFailureAtUtc ??= current;
         ConsecutiveFailures++;
 
-        if (Status == AccessStatus.Unlocked && ConsecutiveFailures < FailureThreshold)
+        // Launch (Verifying) and already-unverified sessions block immediately.
+        // An unlocked session is allowed a short connectivity grace period.
+        if (Status == AccessStatus.Unlocked &&
+            current - _firstFailureAtUtc.Value < FailureGrace)
         {
             return new AccessGateChange(previous, Status);
         }

@@ -132,6 +132,7 @@ public sealed class AppControlClient : IDisposable
             {
                 Locked = locked,
                 Message = GetString(fields, "message"),
+                PollSeconds = GetInt(fields, "pollSeconds"),
                 UpdatedBy = GetString(fields, "updatedBy"),
                 UpdatedAtUtc = ParseTimestamp(GetString(fields, "updatedAt")),
             };
@@ -188,6 +189,39 @@ public sealed class AppControlClient : IDisposable
             out var parsed)
             ? parsed
             : null;
+    }
+
+    private static int? GetInt(JsonElement fields, string propertyName)
+    {
+        if (fields.ValueKind != JsonValueKind.Object ||
+            !fields.TryGetProperty(propertyName, out var value) ||
+            value.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        if (!value.TryGetProperty("integerValue", out var integerValue))
+        {
+            return null;
+        }
+
+        if (integerValue.ValueKind == JsonValueKind.String &&
+            int.TryParse(
+                integerValue.GetString(),
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out var parsedString))
+        {
+            return parsedString;
+        }
+
+        if (integerValue.ValueKind == JsonValueKind.Number &&
+            integerValue.TryGetInt32(out var parsedNumber))
+        {
+            return parsedNumber;
+        }
+
+        return null;
     }
 
     private static AppControlFetchResult Failed(string error) => new()

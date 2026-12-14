@@ -20,13 +20,18 @@ public sealed class AccessStatusChangedEventArgs : EventArgs
 /// <summary>
 /// Owns the control-plane polling loop and translates responses into an
 /// <see cref="AccessStatus"/> for the window. Strict launch policy: the app is
-/// blocked until one lookup succeeds. While running, three consecutive failures
-/// block the session; a success recovers it automatically.
+/// blocked until one lookup succeeds. While running, up to five minutes of
+/// continuous failures are tolerated; a success recovers automatically.
+/// The check interval is controlled remotely (default 15 seconds).
 /// </summary>
 public sealed class AppControlService : IDisposable
 {
-    private static readonly TimeSpan NormalInterval = TimeSpan.FromMinutes(5);
-    private static readonly TimeSpan BlockedInterval = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan DefaultPollInterval =
+        TimeSpan.FromSeconds(AppControlServiceDefaults.PollSeconds);
+
+    private static readonly TimeSpan BlockedRetryInterval = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan LogHeartbeat = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan FailureLogInterval = TimeSpan.FromMinutes(1);
     private static readonly object LogLock = new();
 
     private readonly DispatcherQueue _dispatcher;
@@ -38,9 +43,11 @@ public sealed class AppControlService : IDisposable
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private Task? _loop;
+    private TimeSpan _pollInterval = DefaultPollInterval;
+    private DateTimeOffset? _lastCheckedUtc;
+    private DateTimeOffset _lastLogUtc = DateTimeOffset.MinValue;
     private bool _started;
     private bool _disposed;
-    private DateTimeOffset? _lastCheckedUtc;
     private string _lastError = string.Empty;
 
     public AppControlService(DispatcherQueue dispatcher, AppControlClient? client = null)
@@ -103,8 +110,8 @@ public sealed class AppControlService : IDisposable
             await CheckAsync(token).ConfigureAwait(false);
 
             var interval = _gate.Status == AccessStatus.Unlocked
-                ? NormalInterval
-                : BlockedInterval;
+                ? _pollInterval
+                : BlockedRetryInterval;
 
             try
             {
@@ -137,20 +144,27 @@ public sealed class AppControlService : IDisposable
 
             var result = await _client.GetStateAsync(token).ConfigureAwait(false);
 
+            AccessGateChange change;
             if (result.IsSuccess)
             {
                 _lastError = string.Empty;
-                _gate.ApplySuccess(result.State);
-                WriteLog("read", result, _gate);
+                change = _gate.ApplySuccess(result.State);
+                ApplyRemotePollInterval(result.State.PollSeconds);
             }
             else
             {
                 _lastError = result.Error;
-                _gate.ApplyFailure(result.Error);
-                WriteLog("failed", result, _gate);
+                change = _gate.ApplyFailure(result.Error);
             }
 
-            _lastCheckedUtc = DateTimeOffset.UtcNow;
+            var now = DateTimeOffset.UtcNow;
+            _lastCheckedUtc = now;
+            if (ShouldLog(change, result.IsSuccess, now))
+            {
+                _lastLogUtc = now;
+                WriteLog(result.IsSuccess ? "read" : "failed", result, _gate);
+            }
+
             _firstCheck.TrySetResult(true);
             Notify();
         }
@@ -161,9 +175,15 @@ public sealed class AppControlService : IDisposable
         catch (Exception ex)
         {
             _lastError = ex.Message;
-            _gate.ApplyFailure(ex.Message);
-            _lastCheckedUtc = DateTimeOffset.UtcNow;
-            WriteLogMessage($"failed error=\"{ex.Message}\"");
+            var change = _gate.ApplyFailure(ex.Message);
+            var now = DateTimeOffset.UtcNow;
+            _lastCheckedUtc = now;
+            if (ShouldLog(change, success: false, now))
+            {
+                _lastLogUtc = now;
+                WriteLogMessage($"failed error=\"{ex.Message}\"");
+            }
+
             _firstCheck.TrySetResult(true);
             Notify();
         }
@@ -171,6 +191,31 @@ public sealed class AppControlService : IDisposable
         {
             _checkLock.Release();
         }
+    }
+
+    private void ApplyRemotePollInterval(int? pollSeconds)
+    {
+        var seconds = pollSeconds ?? AppControlServiceDefaults.PollSeconds;
+        seconds = Math.Clamp(
+            seconds,
+            AppControlServiceDefaults.MinimumPollSeconds,
+            AppControlServiceDefaults.MaximumPollSeconds);
+        _pollInterval = TimeSpan.FromSeconds(seconds);
+    }
+
+    private bool ShouldLog(AccessGateChange change, bool success, DateTimeOffset now)
+    {
+        if (change.Changed)
+        {
+            return true;
+        }
+
+        if (now - _lastLogUtc >= LogHeartbeat)
+        {
+            return true;
+        }
+
+        return !success && now - _lastLogUtc >= FailureLogInterval;
     }
 
     private void Notify()

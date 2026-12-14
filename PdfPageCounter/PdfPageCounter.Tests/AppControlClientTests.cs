@@ -16,6 +16,7 @@ public sealed class AppControlClientTests
               "fields": {
                 "locked": { "booleanValue": true },
                 "message": { "stringValue": "Scheduled maintenance" },
+                "pollSeconds": { "integerValue": "15" },
                 "updatedAt": { "timestampValue": "2026-12-14T02:24:19Z" },
                 "updatedBy": { "stringValue": "admin@lumeed.test" }
               }
@@ -29,6 +30,7 @@ public sealed class AppControlClientTests
         Assert.Equal(AppControlFetchStatus.Success, result.Status);
         Assert.True(result.State.Locked);
         Assert.Equal("Scheduled maintenance", result.State.Message);
+        Assert.Equal(15, result.State.PollSeconds);
         Assert.Equal("admin@lumeed.test", result.State.UpdatedBy);
         Assert.Equal(DateTimeOffset.Parse("2026-12-14T02:24:19Z"), result.State.UpdatedAtUtc);
     }
@@ -50,6 +52,7 @@ public sealed class AppControlClientTests
         Assert.True(result.IsSuccess);
         Assert.False(result.State.Locked);
         Assert.Equal(string.Empty, result.State.Message);
+        Assert.Null(result.State.PollSeconds);
         Assert.Null(result.State.UpdatedAtUtc);
     }
 

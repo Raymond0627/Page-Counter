@@ -66,27 +66,29 @@ public sealed class AccessGateTests
     }
 
     [Fact]
-    public void ShortFailureRun_DoesNotLockAnAlreadyUnlockedSession()
+    public void FailuresWithinTheGracePeriod_DoNotLockAnAlreadyUnlockedSession()
     {
         var gate = new AccessGate();
         gate.ApplySuccess(new AppControlState());
 
-        gate.ApplyFailure("blip");
-        gate.ApplyFailure("blip");
+        var start = DateTimeOffset.Parse("2026-12-14T00:00:00Z");
+        gate.ApplyFailure("blip", start);
+        gate.ApplyFailure("blip", start.AddMinutes(4));
 
         Assert.Equal(AccessStatus.Unlocked, gate.Status);
         Assert.Equal(2, gate.ConsecutiveFailures);
     }
 
     [Fact]
-    public void ThirdConsecutiveFailure_BlocksTheApp()
+    public void FailuresPastTheGracePeriod_BlockTheApp()
     {
         var gate = new AccessGate();
         gate.ApplySuccess(new AppControlState());
 
-        gate.ApplyFailure("blip");
-        gate.ApplyFailure("blip");
-        var change = gate.ApplyFailure("offline");
+        var start = DateTimeOffset.Parse("2026-12-14T00:00:00Z");
+        gate.ApplyFailure("blip", start);
+        gate.ApplyFailure("blip", start.AddMinutes(4));
+        var change = gate.ApplyFailure("offline", start.AddMinutes(5));
 
         Assert.True(change.Changed);
         Assert.True(change.BecameBlocked);
