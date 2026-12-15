@@ -27,40 +27,53 @@ public sealed class PdfPageCounterService
     }
 
     /// <summary>
-    /// Like <see cref="TryGetPageCount"/> but also returns the file size, so
-    /// callers avoid a second stat. Reuses the shared cache when the file has not
+    /// Like <see cref="TryGetPageCount"/> but also returns the file size and
+    /// last-write time from the same <see cref="FileInfo"/> read, so callers
+    /// avoid a second stat. Reuses the shared cache when the file has not
     /// changed (size + last-write), so repeated scans do not re-parse PDFs.
     /// </summary>
-    public (int PageCount, long Size, string? ErrorMessage) TryGetPageCountWithSize(string filePath)
+    public (int PageCount, long Size, DateTime? LastWriteTimeUtc, string? ErrorMessage)
+        TryGetPageCountWithMetadata(string filePath)
     {
         try
         {
             var info = new FileInfo(filePath);
             if (!info.Exists)
             {
-                return (-1, 0, "File does not exist.");
+                return (-1, 0, null, "File does not exist.");
             }
 
+            var lastWrite = info.LastWriteTimeUtc;
             if (info.Length == 0)
             {
-                return (-1, 0, "File is zero bytes.");
+                return (-1, 0, lastWrite, "File is zero bytes.");
             }
 
-            var lastWrite = info.LastWriteTimeUtc.Ticks;
-            if (_cache is not null && _cache.TryGet(filePath, info.Length, lastWrite, out var cached))
+            var lastWriteTicks = lastWrite.Ticks;
+            if (_cache is not null && _cache.TryGet(filePath, info.Length, lastWriteTicks, out var cached))
             {
-                return (cached, info.Length, null);
+                return (cached, info.Length, lastWrite, null);
             }
 
             using var document = PdfDocument.Open(filePath);
             var pages = document.NumberOfPages;
-            _cache?.Store(filePath, info.Length, lastWrite, pages);
-            return (pages, info.Length, null);
+            _cache?.Store(filePath, info.Length, lastWriteTicks, pages);
+            return (pages, info.Length, lastWrite, null);
         }
         catch (Exception ex)
         {
-            return (-1, 0, DescribeError(ex));
+            return (-1, 0, null, DescribeError(ex));
         }
+    }
+
+    /// <summary>
+    /// Like <see cref="TryGetPageCountWithMetadata"/> but omits the timestamp
+    /// for callers that only need the size.
+    /// </summary>
+    public (int PageCount, long Size, string? ErrorMessage) TryGetPageCountWithSize(string filePath)
+    {
+        var (pageCount, size, _, error) = TryGetPageCountWithMetadata(filePath);
+        return (pageCount, size, error);
     }
 
     /// <summary>

@@ -1,6 +1,19 @@
 # Page-Counter
 Built to Count PDF pages on complex storage
 
+## Scan tab — Monthly Scan Summary
+
+The **Scan** tab groups every PDF in the scanned folder by the original file's
+**Windows Date modified**:
+
+- Documents are counted as the scan runs; page totals fill in as each PDF is read.
+- The card shows **Documents**, **Pages**, and **Months**, with a month-by-month
+  table and a volume bar.
+- The summary covers the whole scan, even when a subfolder is selected in the tree.
+- **Export CSV** saves Month, Documents, Pages, and the total.
+- Zipped PDFs use the zip entry timestamp; if unavailable, the archive's Date modified is used.
+- Scan behavior, cancellation, duplicate detection, and page counting are unchanged.
+
 ## Clean Names
 
 The **Clean Names** tab scans a folder tree, previews PDF filename changes, and

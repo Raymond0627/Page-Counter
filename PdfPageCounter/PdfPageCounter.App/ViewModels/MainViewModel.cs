@@ -17,6 +17,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly FolderScanner _scanner;
     private readonly DuplicateDetector _duplicateDetector;
     private readonly DuplicateIsolator _isolator = new();
+    private readonly MonthlyScanAccumulator _monthlyAccumulator = new();
 
     private CancellationTokenSource? _cts;
     private DispatcherQueueTimer? _refreshTimer;
@@ -38,6 +39,8 @@ public sealed partial class MainViewModel : ObservableObject
     private FolderNode? _rootModel;
 
     public SummaryViewModel Summary { get; } = new();
+
+    public MonthlySummaryViewModel Monthly { get; } = new();
 
     public SettingsViewModel Settings { get; } = new(new SettingsStore());
 
@@ -254,10 +257,13 @@ public sealed partial class MainViewModel : ObservableObject
         finally
         {
             StopTimers();
+            var monthlySnapshot = _monthlyAccumulator.Snapshot();
+            var isPartial = _cancelRequested || cts.IsCancellationRequested;
             await _dispatcher.EnqueueAsync(() =>
             {
                 Summary.IsScanning = false;
                 Summary.HasResults = true;
+                Monthly.Update(monthlySnapshot, isPartial);
             });
         }
     }
@@ -540,6 +546,9 @@ public sealed partial class MainViewModel : ObservableObject
         _displayErrorCount = 0;
         _displaySkippedFolders = 0;
 
+        _monthlyAccumulator.Reset();
+        Monthly.Reset();
+
         CurrentRoot = path;
         _cts = new CancellationTokenSource();
         _cancelRequested = false;
@@ -572,6 +581,8 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Interlocked.Add(ref _displayTotalPages, record.PageCount);
         }
+
+        _monthlyAccumulator.Add(record.ModifiedUtc, record.PageCount, record.IsError);
     }
 
     private void OnFolderSkipped(string folder, string reason)
@@ -627,6 +638,7 @@ public sealed partial class MainViewModel : ObservableObject
                 Summary.DuplicateFileCount = _duplicateDetector.DuplicateFileCount();
                 Summary.DuplicatePages = _duplicateDetector.DuplicatePageCount();
                 Summary.UniquePageTotal = _duplicateDetector.UniquePageTotal();
+                Monthly.Update(_monthlyAccumulator.Snapshot());
             }
             Summary.ScanningLabel = (_cancelRequested ? "Stopping" : "Scanning") + new string('.', _dotFrame + 1);
         }
@@ -698,6 +710,8 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     // ---------------- Helpers ----------------
+
+    public void ReportError(string message) => SetError(message);
 
     private void SetError(string message)
     {

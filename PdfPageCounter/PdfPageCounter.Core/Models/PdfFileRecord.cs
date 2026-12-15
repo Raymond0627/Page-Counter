@@ -17,6 +17,12 @@ public sealed class PdfFileRecord
     /// <summary>File size in bytes; used with name+page count to match duplicates.</summary>
     public long Size { get; set; }
 
+    /// <summary>
+    /// Windows "Date modified" captured at scan time. Stored in UTC so month
+    /// grouping is stable; the UI converts it to local time for display.
+    /// </summary>
+    public DateTime? ModifiedUtc { get; set; }
+
     public bool IsError { get; set; }
 
     public string? ErrorMessage { get; set; }

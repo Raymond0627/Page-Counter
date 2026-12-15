@@ -123,6 +123,44 @@ public class FolderScannerTests : IDisposable
     }
 
     [Fact]
+    public async Task Scan_CapturesWindowsDateModified_ForLoosePdf()
+    {
+        var path = CreatePdf(Path.Combine(_tempRoot, "dated.pdf"), 2);
+        var expected = new DateTime(2026, 5, 7, 13, 18, 46, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(path, expected);
+
+        var scanner = CreateScanner(out _);
+        var root = await scanner.ScanAsync(_tempRoot, CancellationToken.None);
+
+        var record = Assert.Single(root.Files);
+        Assert.NotNull(record.ModifiedUtc);
+        Assert.InRange(Math.Abs((record.ModifiedUtc.Value - expected).TotalSeconds), 0, 2);
+    }
+
+    [Fact]
+    public async Task Scan_UsesZipEntryDateModified_WhenAvailable()
+    {
+        var zipPath = Path.Combine(_tempRoot, "dated.zip");
+        using (var stream = File.Create(zipPath))
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+        {
+            var entry = zip.CreateEntry("dated.pdf");
+            entry.LastWriteTime = new DateTimeOffset(2026, 5, 7, 13, 18, 46, TimeSpan.Zero);
+            using var entryStream = entry.Open();
+            var bytes = BuildPdf(2);
+            entryStream.Write(bytes, 0, bytes.Length);
+        }
+
+        var scanner = CreateScanner(out _);
+        var root = await scanner.ScanAsync(_tempRoot, CancellationToken.None);
+
+        var record = Assert.Single(root.Files);
+        Assert.NotNull(record.ModifiedUtc);
+        Assert.Equal(2026, record.ModifiedUtc.Value.Year);
+        Assert.Equal(5, record.ModifiedUtc.Value.Month);
+    }
+
+    [Fact]
     public async Task Scan_UnreadablePdf_CountsAsFile_ButContributesNoPages()
     {
         CreatePdf(Path.Combine(_tempRoot, "good.pdf"), 3);

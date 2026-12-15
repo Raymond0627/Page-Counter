@@ -117,9 +117,10 @@
                             <RowDefinition Height="Auto" /> <!-- Row 0: Top Search / Path Bar -->
                             <RowDefinition Height="Auto" /> <!-- Row 1: Error & Cancelled Banners -->
                             <RowDefinition Height="Auto" /> <!-- Row 2: Selected Folder Breadcrumb Bar -->
-                            <RowDefinition Height="Auto" /> <!-- Row 3: 5 Responsive Summary Cards -->
-                            <RowDefinition Height="Auto" /> <!-- Row 4: Status line & Progress bar -->
-                            <RowDefinition Height="*" />    <!-- Row 5: Files in Selected Folder Table -->
+                            <RowDefinition Height="Auto" /> <!-- Row 3: 6 Responsive Summary Cards -->
+                            <RowDefinition Height="Auto" /> <!-- Row 4: Monthly Scan Summary -->
+                            <RowDefinition Height="Auto" /> <!-- Row 5: Status line & Progress bar -->
+                            <RowDefinition Height="*" />    <!-- Row 6: Files in Selected Folder Table -->
                         </Grid.RowDefinitions>
 
                         <!-- Row 0: Top Search / Path Bar -->
@@ -301,8 +302,179 @@
                             </Border>
                         </Grid>
 
-                        <!-- Row 4: Status line & Progress bar -->
-                        <StackPanel Grid.Row="4" Spacing="4">
+                        <!-- Row 4: Monthly Scan Summary -->
+                        <Border Grid.Row="4" Padding="0" CornerRadius="12"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="4" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0"
+                                        Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                        CornerRadius="12,0,0,12" />
+
+                                <Grid Grid.Column="1" Padding="14,12" RowSpacing="10">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <!-- Header -->
+                                    <Grid Grid.Row="0" ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Border Grid.Column="0" Width="36" Height="36" CornerRadius="9"
+                                                Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                            <FontIcon Glyph="&#xE8A5;" FontSize="17"
+                                                      Foreground="{ThemeResource AccentFillColorDefaultBrush}"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+
+                                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <TextBlock Text="Monthly Scan Summary" FontSize="16" FontWeight="SemiBold" />
+                                                <Border Background="#FEF3C7" CornerRadius="6" Padding="6,1"
+                                                        VerticalAlignment="Center"
+                                                        Visibility="{Binding Monthly.IsPartial, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                    <TextBlock Text="PARTIAL" FontSize="10" FontWeight="SemiBold" Foreground="#B45309" />
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="Grouped by Windows Date modified · whole scan"
+                                                       FontSize="12"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+
+                                        <TextBlock Grid.Column="2" Text="WHOLE SCAN" FontSize="10" FontWeight="SemiBold"
+                                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                   VerticalAlignment="Center" Margin="0,0,6,0" />
+
+                                        <Button Grid.Column="3" Content="Export CSV"
+                                                Click="ExportMonthlyCsvButton_Click"
+                                                IsEnabled="{Binding Monthly.HasRows}"
+                                                MinHeight="28" Padding="10,4" VerticalAlignment="Center" />
+                                    </Grid>
+
+                                    <!-- Totals -->
+                                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                                        <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="7" Padding="10,5">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <TextBlock Text="DOCUMENTS" FontSize="10" FontWeight="SemiBold"
+                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                <TextBlock Text="{Binding Monthly.TotalDocumentsText}" FontSize="15" FontWeight="Bold" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="7" Padding="10,5">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <TextBlock Text="PAGES" FontSize="10" FontWeight="SemiBold"
+                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                <TextBlock Text="{Binding Monthly.TotalPagesText}" FontSize="15" FontWeight="Bold" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="7" Padding="10,5">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <TextBlock Text="MONTHS" FontSize="10" FontWeight="SemiBold"
+                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                <TextBlock Text="{Binding Monthly.MonthCountText}" FontSize="15" FontWeight="Bold" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <!-- Month table -->
+                                    <StackPanel Grid.Row="2" Spacing="0"
+                                                Visibility="{Binding Monthly.HasRows, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <Grid Padding="8,4" ColumnSpacing="10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" MinWidth="120" />
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="170" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="Month" FontWeight="SemiBold" FontSize="12"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock Grid.Column="1" Text="Documents" FontWeight="SemiBold" FontSize="12"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Right" />
+                                            <TextBlock Grid.Column="2" Text="Pages" FontWeight="SemiBold" FontSize="12"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Right" />
+                                            <TextBlock Grid.Column="3" Text="Volume" FontWeight="SemiBold" FontSize="12"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </Grid>
+
+                                        <ScrollViewer MaxHeight="126" VerticalScrollBarVisibility="Auto"
+                                                      HorizontalScrollBarVisibility="Disabled"
+                                                      HorizontalContentAlignment="Stretch">
+                                            <ItemsControl ItemsSource="{Binding Monthly.Rows}"
+                                                          HorizontalContentAlignment="Stretch">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:MonthlySummaryRow">
+                                                        <Grid Padding="8,4" ColumnSpacing="10" HorizontalAlignment="Stretch">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" MinWidth="120" />
+                                                                <ColumnDefinition Width="90" />
+                                                                <ColumnDefinition Width="90" />
+                                                                <ColumnDefinition Width="170" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Grid.Column="0" Text="{x:Bind Label}"
+                                                                       FontSize="13" TextTrimming="CharacterEllipsis"
+                                                                       VerticalAlignment="Center" />
+                                                            <TextBlock Grid.Column="1" Text="{x:Bind DocumentsText}"
+                                                                       FontSize="13" FontWeight="SemiBold"
+                                                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                            <TextBlock Grid.Column="2" Text="{x:Bind PagesText}"
+                                                                       FontSize="13" FontWeight="SemiBold"
+                                                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                            <ProgressBar Grid.Column="3" Value="{x:Bind VolumePercent}"
+                                                                         Maximum="100" Height="6" Width="150"
+                                                                         VerticalAlignment="Center"
+                                                                         Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+
+                                        <Border BorderThickness="0,1,0,0"
+                                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                Padding="8,6" Margin="0,2,0,0">
+                                            <Grid ColumnSpacing="10">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" MinWidth="120" />
+                                                    <ColumnDefinition Width="90" />
+                                                    <ColumnDefinition Width="90" />
+                                                    <ColumnDefinition Width="170" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="Total" FontWeight="SemiBold" FontSize="12" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Monthly.TotalDocumentsText}"
+                                                           FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Right" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Monthly.TotalPagesText}"
+                                                           FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Right" />
+                                                <TextBlock Grid.Column="3" Text="All months" FontSize="11"
+                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            </Grid>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <TextBlock Grid.Row="2"
+                                               Text="Scan a folder to see documents and pages grouped by Windows Date modified."
+                                               FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               HorizontalAlignment="Center"
+                                               Margin="4,6,4,4"
+                                               Visibility="{Binding Monthly.IsEmpty, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <!-- Row 5: Status line & Progress bar -->
+                        <StackPanel Grid.Row="5" Spacing="4">
                             <ProgressBar IsIndeterminate="True"
                                          Visibility="{Binding Summary.IsScanning, Converter={StaticResource BooleanToVisibilityConverter}}"
                                          Maximum="100" />
@@ -315,8 +487,8 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <!-- Row 5: Files in Selected Folder Table -->
-                        <Border Grid.Row="5" Padding="10" CornerRadius="10"
+                        <!-- Row 6: Files in Selected Folder Table -->
+                        <Border Grid.Row="6" Padding="10" CornerRadius="10"
                                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                             <Grid RowSpacing="8">

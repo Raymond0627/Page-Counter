@@ -297,8 +297,9 @@ public sealed class FolderScanner
             FullPath = file,
         };
 
-        var (pageCount, size, error) = _pageCounter.TryGetPageCountWithSize(file);
+        var (pageCount, size, modifiedUtc, error) = _pageCounter.TryGetPageCountWithMetadata(file);
         record.Size = Math.Max(0, size);
+        record.ModifiedUtc = modifiedUtc;
 
         if (pageCount >= 0)
         {
@@ -322,6 +323,10 @@ public sealed class FolderScanner
     /// </summary>
     private IEnumerable<PdfFileRecord> ProcessArchive(string archivePath)
     {
+        // Zip entries normally carry their own timestamp. If an entry does not,
+        // fall back to the archive file's Date modified.
+        var archiveModifiedUtc = TryGetLastWriteTimeUtc(archivePath);
+
         foreach (var pdf in _archiveReader.ReadPdfs(archivePath))
         {
             var record = new PdfFileRecord
@@ -331,6 +336,7 @@ public sealed class FolderScanner
                 FullPath = archivePath + " > " + pdf.EntryName,
                 SourceArchive = archivePath,
                 Size = Math.Max(0, pdf.Size),
+                ModifiedUtc = pdf.LastWriteTime?.UtcDateTime ?? archiveModifiedUtc,
             };
 
             if (pdf.PageCount >= 0)
@@ -345,6 +351,18 @@ public sealed class FolderScanner
             }
 
             yield return record;
+        }
+    }
+
+    private static DateTime? TryGetLastWriteTimeUtc(string path)
+    {
+        try
+        {
+            return File.GetLastWriteTimeUtc(path);
+        }
+        catch
+        {
+            return null;
         }
     }
 

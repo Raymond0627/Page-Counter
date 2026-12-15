@@ -3,7 +3,12 @@ using System.IO.Compression;
 namespace PdfPageCounter.Core.Services;
 
 /// <summary>One PDF entry discovered inside an archive.</summary>
-public readonly record struct ArchivedPdf(string EntryName, int PageCount, long Size, string? Error);
+public readonly record struct ArchivedPdf(
+    string EntryName,
+    int PageCount,
+    long Size,
+    string? Error,
+    DateTimeOffset? LastWriteTime = null);
 
 /// <summary>
 /// Reads PDF entries out of a .zip archive at its top level (no recursion into
@@ -70,13 +75,15 @@ public sealed class ArchivePdfReader
         {
             if (entry.Length == 0)
             {
-                return new ArchivedPdf(entry.FullName, -1, 0, "File is zero bytes.");
+                return new ArchivedPdf(
+                    entry.FullName, -1, 0, "File is zero bytes.", entry.LastWriteTime);
             }
 
             if (entry.Length > MaxEntryBytes)
             {
-                return new ArchivedPdf(entry.FullName, -1, entry.Length,
-                    "Entry is too large to read.");
+                return new ArchivedPdf(
+                    entry.FullName, -1, entry.Length,
+                    "Entry is too large to read.", entry.LastWriteTime);
             }
 
             using var stream = entry.Open();
@@ -85,16 +92,19 @@ public sealed class ArchivePdfReader
 
             if (buffer.Length == 0)
             {
-                return new ArchivedPdf(entry.FullName, -1, 0, "File is zero bytes.");
+                return new ArchivedPdf(
+                    entry.FullName, -1, 0, "File is zero bytes.", entry.LastWriteTime);
             }
 
             buffer.Position = 0;
             var (pages, error) = _pageCounter.TryGetPageCountFromStream(buffer, entry.FullName);
-            return new ArchivedPdf(entry.FullName, pages, buffer.Length, error);
+            return new ArchivedPdf(
+                entry.FullName, pages, buffer.Length, error, entry.LastWriteTime);
         }
         catch (Exception ex)
         {
-            return new ArchivedPdf(entry.FullName, -1, 0, DescribeArchiveError(ex));
+            return new ArchivedPdf(
+                entry.FullName, -1, 0, DescribeArchiveError(ex), entry.LastWriteTime);
         }
     }
 

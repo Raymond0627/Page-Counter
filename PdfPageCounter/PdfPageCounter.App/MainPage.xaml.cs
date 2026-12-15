@@ -293,6 +293,40 @@ public sealed partial class MainPage : Page
         }
     }
 
+    private async void ExportMonthlyCsvButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_viewModel.Monthly.HasRows)
+        {
+            return;
+        }
+
+        var picker = new FileSavePicker
+        {
+            SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+            SuggestedFileName = $"MonthlyScanSummary-{DateTime.Now:yyyyMMdd-HHmm}",
+        };
+        picker.FileTypeChoices.Add("CSV file", new List<string> { ".csv" });
+
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainAppWindow!);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+
+        var file = await picker.PickSaveFileAsync();
+        if (file is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _viewModel.Monthly.ExportCsv(file.Path);
+            _viewModel.Summary.ProgressText = $"Monthly summary exported to {file.Path}.";
+        }
+        catch (Exception ex)
+        {
+            _viewModel.ReportError($"Could not export the monthly summary: {ex.Message}");
+        }
+    }
+
     private async void BoxExportButton_Click(object sender, RoutedEventArgs e)
     {
         var picker = new FileSavePicker();
